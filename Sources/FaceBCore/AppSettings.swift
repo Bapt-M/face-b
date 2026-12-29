@@ -48,6 +48,10 @@ public struct AppSettings: Sendable, Codable, Equatable {
     public var players: Set<MusicPlayer>
     /// Reads the queue that Deezer keeps on this Mac and asks Deezer for the covers.
     public var showsUpcoming: Bool
+    /// Off by default: the current title is then sent to an outside service.
+    public var showsLyrics: Bool
+    /// Where the user moved the lyrics; each framing leaves another part of the wall free.
+    public var lyricsPlaces: [CameraFraming: LyricsPlace]
 
     public init(
         ambience: AmbienceMode = .auto,
@@ -59,7 +63,9 @@ public struct AppSettings: Sendable, Codable, Equatable {
         enabledDisplayIDs: [String]? = nil,
         launchAtLogin: Bool = false,
         players: Set<MusicPlayer> = [.deezer],
-        showsUpcoming: Bool = true
+        showsUpcoming: Bool = true,
+        showsLyrics: Bool = false,
+        lyricsPlaces: [CameraFraming: LyricsPlace] = [:]
     ) {
         self.ambience = ambience
         self.framing = framing
@@ -71,6 +77,14 @@ public struct AppSettings: Sendable, Codable, Equatable {
         self.launchAtLogin = launchAtLogin
         self.players = players
         self.showsUpcoming = showsUpcoming
+        self.showsLyrics = showsLyrics
+        self.lyricsPlaces = lyricsPlaces
+    }
+
+    /// The place of the lyrics in the current framing.
+    public var lyricsPlace: LyricsPlace {
+        get { lyricsPlaces[framing] ?? .standard(framing) }
+        set { lyricsPlaces[framing] = newValue }
     }
 
     // Missing keys fall back to defaults so that older files stay readable.
@@ -82,6 +96,8 @@ public struct AppSettings: Sendable, Codable, Equatable {
         transparentBackground = try values.decodeIfPresent(Bool.self, forKey: .transparentBackground) ?? transparentBackground
         isRealistic = try values.decodeIfPresent(Bool.self, forKey: .isRealistic) ?? isRealistic
         showsUpcoming = try values.decodeIfPresent(Bool.self, forKey: .showsUpcoming) ?? showsUpcoming
+        showsLyrics = try values.decodeIfPresent(Bool.self, forKey: .showsLyrics) ?? showsLyrics
+        lyricsPlaces = try values.decodeIfPresent([CameraFraming: LyricsPlace].self, forKey: .lyricsPlaces) ?? lyricsPlaces
         clickZonesEnabled = try values.decodeIfPresent(Bool.self, forKey: .clickZonesEnabled) ?? clickZonesEnabled
         allowAllApps = try values.decodeIfPresent(Bool.self, forKey: .allowAllApps) ?? allowAllApps
         enabledDisplayIDs = try values.decodeIfPresent([String].self, forKey: .enabledDisplayIDs)

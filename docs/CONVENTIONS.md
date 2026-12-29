@@ -28,7 +28,7 @@ swift test -Xswiftc -F$F/Frameworks -Xlinker -F$F/Frameworks \
 | Target | Depends on | Owns | Tests |
 | --- | --- | --- | --- |
 | `FaceBCore` | Foundation, simd only | shared types, settings and layout stores | `FaceBCoreTests` |
-| `NowPlaying` | Core | reading and controlling the players, the Deezer queue (`Deezer/`); `Sources/NowPlaying/Resources` | `NowPlayingTests` |
+| `NowPlaying` | Core | reading and controlling the players, the Deezer queue (`Deezer/`), finding the lyrics (`LyricsFinder`); `Sources/NowPlaying/Resources` | `NowPlayingTests` |
 | `RoomKit` | Core, RealityKit, Metal | the 3D room (`Room/`), the computed one (`Realistic/`), both behind `DesktopRoom`; `Sources/RoomKit/Resources` | `RoomKitTests` |
 | `Editor` | Core, RoomKit | layout editing | `EditorTests` |
 | `DesktopShell` | Core, AppKit, SwiftUI | desktop windows, menu, settings UI | `DesktopShellTests` |
@@ -51,14 +51,17 @@ Use `NowPlayingResources.bundle` / `RoomKitResources.bundle` (or `.directory`). 
   current track, at most 5), `onChange`, `start()`, `stop()`, `send(_:)`.
 - `AmbienceMode` (`auto`, `day`, `night`): `resolved(at:calendar:) -> Ambience`; in `auto`, day lasts
   from 08:00 to 18:59.
-- `Ambience` (`day`, `night`), `CameraFraming` (`wide`, `mid`, `close`), `Support` (`floor`, `furniture`, `wall`).
+- `Ambience` (`day`, `night`), `CameraFraming` (`wide`, `mid`, `close`, `television`), `Support` (`floor`, `furniture`, `wall`).
 - `AssetDescriptor`: `id`, `name`, `file`, `category`, `support`, `defaultScale`.
 - `PlacedObject` (`Identifiable`): `id: UUID`, `assetID`, `position`, `rotationY`, `scale`, `support`,
   `photoPath` (the image of a frame).
 - `CameraPose`: `position`, `target`, `fieldOfView`.
 - `RoomLayout`: `objects`, `customCamera`, `framePhotoPath` (older files only: `sharePhoto()` moves it to the frames).
-- `AppSettings`: `ambience`, `framing`, `transparentBackground`, `isRealistic` (default true), `showsUpcoming` (default true), `clickZonesEnabled` (default true),
+- `AppSettings`: `ambience`, `framing`, `transparentBackground`, `isRealistic` (default true), `showsUpcoming` (default true), `showsLyrics` (default false),
+  `lyricsPlaces` (one `LyricsPlace` per framing, the standard one when missing), `clickZonesEnabled` (default true),
   `allowAllApps` (default false), `players` (default Deezer only), `enabledDisplayIDs: [String]?` (nil means every display), `launchAtLogin`.
+- `Lyrics`: `init(lrc:)`, `index(at:)`, `changes(in:after:)`. `LyricsStatus`: `idle`, `searching`, `found`, `missing`, `unreachable`.
+- `LyricsPlace`: `x`, `y`, the centre of the block as fractions of the screen; `standard(_:)` gives the default for a framing.
 - `SettingsStore`, `LayoutStore`: `init(directory:)`, `load()`, `save(_:)`. Atomic JSON writes, by default in
   `~/Library/Application Support/FaceB`. A missing file gives defaults; a corrupt one is renamed to
   `<name>.bak` and gives defaults.

@@ -9,6 +9,8 @@ public final class SettingsModel {
     public var settings: AppSettings
     /// Set by the app.
     public var realistic = RealisticStatus.ready
+    /// Set by the app.
+    public var lyrics = LyricsStatus.idle
     public private(set) var screens: [DisplayInfo] = []
     public private(set) var loginMessage: String?
 

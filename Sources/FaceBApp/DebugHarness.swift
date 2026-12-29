@@ -37,6 +37,25 @@ func makePlayer() -> any NowPlayingProviding {
         ? FakePlayer() : SystemNowPlaying(allowAllApps: false)
 }
 
+/// With the fake player, invented words, three seconds each, and nothing asked to the network.
+@MainActor
+func makeLyrics() -> LyricsFinder {
+    guard ProcessInfo.processInfo.environment["FACEB_FAKE_PLAYER"] == "1" else { return LyricsFinder() }
+    let words = [
+        "Une ligne d’essai se pose sur le mur", "La suivante attend son tour", "",
+        "Celle-ci est plus longue, pour voir comment elle passe sur deux lignes", "Puis une courte",
+    ]
+    let lines = (0..<66).map { (i: Int) -> String in
+        let time = String(format: "[%02d:%02d.00]", i * 3 / 60, i * 3 % 60)
+        return time + words[i % words.count]
+    }
+    let answer = try? JSONSerialization.data(withJSONObject: ["syncedLyrics": lines.joined(separator: "\n")])
+    return LyricsFinder(fetch: { url in
+        print("would ask \(url)")
+        return answer
+    })
+}
+
 @MainActor
 enum DebugHarness {
     static func run(_ app: AppController) {
@@ -70,6 +89,11 @@ enum DebugHarness {
         case "ambience": AmbienceMode(rawValue: argument).map { settings.ambience = $0 }
         case "realistic": settings.isRealistic = argument == "true"
         case "transparent": settings.transparentBackground = argument == "true"
+        case "lyrics": settings.showsLyrics = argument == "true"
+        case "place":
+            let values = argument.split(separator: ",").compactMap { Double($0) }
+            if values.count == 2 { settings.lyricsPlace = LyricsPlace(x: values[0], y: values[1]) }
+        case "cover": app.desktop.screenIDs.forEach { app.desktop.onVisibilityChange?($0, false) }
         case "zones": settings.clickZonesEnabled = argument == "true"
         case "screens": settings.enabledDisplayIDs = argument == "all" ? nil : Array(app.desktop.screenIDs.prefix(1))
         case "timezone":
@@ -137,6 +161,10 @@ enum DebugHarness {
             let turntable = scene.layout.objects.first { $0.assetID == "faceb.turntable" }
             print("turntable on \(id.prefix(8)): x \(turntable?.position.x ?? 0)")
         }
+        for (id, host) in app.hosts {
+            let line = host.lyrics.flatMap { shown in shown.index(at: Date()).map { shown.lyrics.lines[$0] } }
+            print("lyrics on \(id.prefix(8)): \(line.map { "\($0.time) s, \($0.text)" } ?? "none")")
+        }
         for panel in app.zones.panelWindows {
             print("zone \(panel.contentView?.accessibilityLabel() ?? "") \(panel.frame)")
         }
@@ -154,4 +182,7 @@ import NowPlaying
 
 @MainActor
 func makePlayer() -> any NowPlayingProviding { SystemNowPlaying(allowAllApps: false) }
+
+@MainActor
+func makeLyrics() -> LyricsFinder { LyricsFinder() }
 #endif

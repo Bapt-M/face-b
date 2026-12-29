@@ -19,10 +19,10 @@ public enum AmbienceMode: String, Sendable, Codable, CaseIterable {
     }
 }
 
-public enum CameraFraming: String, Sendable, Codable, CaseIterable {
+public enum CameraFraming: String, Sendable, Codable, CaseIterable, CodingKeyRepresentable {
     case wide
     case mid
     case close
-    /// From the front, 45 degrees down on the top of the furniture.
+    /// From a sofa in front of the furniture, whose front edge is on the bottom of the screen.
     case television
 }

@@ -22,6 +22,12 @@ public struct SettingsView: View {
                 Toggle("Rendu réaliste", isOn: binding(\.isRealistic))
                 if model.settings.isRealistic { realistic }
             }
+            Section("Paroles") {
+                Toggle("Afficher les paroles", isOn: binding(\.showsLyrics))
+                caption("Envoie le titre, l’artiste et la durée du morceau en cours à lrclib.net, "
+                    + "une base de paroles libre et sans compte.")
+                if model.settings.showsLyrics { lyrics }
+            }
             Section("Interaction") {
                 Toggle("Zones cliquables sur le bureau", isOn: binding(\.clickZonesEnabled))
                 caption("Une zone cliquable peut recouvrir une icône du bureau placée en dessous : "
@@ -68,6 +74,22 @@ public struct SettingsView: View {
         .onReceive(NotificationCenter.default.publisher(
             for: NSApplication.didChangeScreenParametersNotification)
         ) { _ in model.refreshScreens() }
+    }
+
+    @ViewBuilder private var lyrics: some View {
+        switch model.lyrics {
+        case .idle, .found: EmptyView()
+        case .searching: caption("Recherche des paroles…")
+        case .missing: caption("Pas de paroles synchronisées pour ce morceau.")
+        case .unreachable: caption("lrclib.net ne répond pas. Nouvel essai dans une minute.")
+        }
+        LyricsPlacePicker(place: binding(\.lyricsPlace))
+        LabeledContent {
+            Button("Replacer") { model.update { $0.lyricsPlaces[$0.framing] = nil } }
+                .disabled(model.settings.lyricsPlaces[model.settings.framing] == nil)
+        } label: {
+            caption("Glissez le bloc pour placer les paroles. Chaque cadrage garde sa position.")
+        }
     }
 
     @ViewBuilder private var realistic: some View {

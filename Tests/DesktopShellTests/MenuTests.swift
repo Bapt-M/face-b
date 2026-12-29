@@ -68,12 +68,14 @@ private func click(_ title: String, in menu: NSMenu) {
     let titles = controller.menu.items.filter { !$0.isSeparatorItem }.map(\.title)
     #expect(titles == [
         "Chanson", "Artiste", "Aucun lecteur ouvert", "Précédent", "Pause", "Suivant",
-        "Ambiance", "Cadrage", "Fond transparent", "Écrans", "Aménager…", "Réglages…", "Quitter",
+        "Ambiance", "Cadrage", "Fond transparent", "Paroles", "Écrans", "Aménager…", "Réglages…", "Quitter",
     ])
     click("Suivant", in: controller.menu)
     click("Fond transparent", in: controller.menu)
+    click("Paroles", in: controller.menu)
     #expect(recorder.commands == [.next])
-    #expect(recorder.updates.map(\.transparentBackground) == [true])
+    #expect(recorder.updates.map(\.transparentBackground) == [true, false])
+    #expect(recorder.updates.map(\.showsLyrics) == [false, true])
 }
 
 @MainActor

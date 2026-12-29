@@ -231,7 +231,7 @@ struct RoomSceneTests {
                 let turntable = try #require(scene.hotspotRect(.turntable, viewSize: size))
                 #expect(turntable.minY > size.height * 0.06, "\(framing) \(size)")
                 // The television view has no room for the Dock: the front edge of the furniture is on the edge.
-                #expect(turntable.maxY < size.height * (framing == .television ? 0.99 : 0.88), "\(framing) \(size)")
+                #expect(turntable.maxY < size.height * (framing == .television ? 1 : 0.88), "\(framing) \(size)")
                 #expect(turntable.minX > 1 && turntable.maxX < size.width - 1)
             }
         }
@@ -245,7 +245,7 @@ struct RoomSceneTests {
             let right = try #require(camera.project([1.22, 0.68, 0.561], size))
             #expect(abs(left.y - size.height) < 1 && abs(right.y - size.height) < 1, "\(size) \(left) \(right)")
             #expect(left.x > 0 && right.x < size.width)
-            #expect(abs(camera.forward.y + Float(0.5).squareRoot()) < 0.001 && abs(camera.forward.x) < 0.001)
+            #expect(camera.position == [0, 1.3, 4.061] && abs(camera.forward.x) < 0.001)
         }
     }
 

@@ -19,6 +19,7 @@ final class AppController: NSObject, DesktopShellDelegate {
     private(set) var hosts: [String: RoomHost] = [:]
     var rooms: [String: any DesktopRoom] { hosts.mapValues(\.room) }
     private let upcoming = UpcomingTracks()
+    private let lyrics = makeLyrics()
     private let baker = RealisticBaker()
     private var layout: RoomLayout
     private(set) var desktop: DesktopWindowController!
@@ -63,6 +64,7 @@ final class AppController: NSObject, DesktopShellDelegate {
             Self.log.notice("Screen \(id, privacy: .public) visible: \(isVisible)")
             self?.hosts[id]?.room.isPaused = !isVisible
             self?.followQueue()
+            self?.showLyrics()
         }
         desktop.start()
         zones.start()
@@ -70,6 +72,7 @@ final class AppController: NSObject, DesktopShellDelegate {
         clock.start()
         baker.onChange = { [weak self] in self?.imagesChanged() }
         upcoming.onChange = { [weak self] in self?.showTracks() }
+        lyrics.onChange = { [weak self] in self?.showLyrics() }
         player.onChange = { [weak self] in self?.playerChanged() }
         player.start()
         playerChanged()
@@ -176,6 +179,7 @@ final class AppController: NSObject, DesktopShellDelegate {
         ambience = resolved
         lampOverride = nil
         for host in hosts.values { host.room.ambience = resolved }
+        showLyrics()
         editor.scene?.ambience = resolved
     }
 
@@ -257,8 +261,23 @@ final class AppController: NSObject, DesktopShellDelegate {
     // MARK: Player
 
     private func followQueue() {
-        upcoming.follow(
-            player.state.track, isActive: settings.showsUpcoming && hosts.values.contains { !$0.room.isPaused })
+        let isSeen = hosts.values.contains { !$0.room.isPaused }
+        upcoming.follow(player.state.track, isActive: settings.showsUpcoming && isSeen)
+        lyrics.follow(player.state.track, isActive: settings.showsLyrics && isSeen)
+    }
+
+    private func showLyrics() {
+        if model.lyrics != lyrics.status { model.lyrics = lyrics.status }
+        var display: LyricsDisplay?
+        if case .found(let found) = lyrics.status {
+            display = LyricsDisplay(
+                lyrics: found, state: player.state, place: settings.lyricsPlace,
+                isLight: ambience == .night || settings.transparentBackground)
+        }
+        for host in hosts.values {
+            let shown = host.room.isPaused ? nil : display
+            if host.lyrics != shown { host.lyrics = shown }
+        }
     }
 
     private func showTracks() { hosts.values.forEach { apply(to: $0.room) } }
@@ -276,6 +295,7 @@ final class AppController: NSObject, DesktopShellDelegate {
     private func playerChanged() {
         followQueue()
         showTracks()
+        showLyrics()
 
         let followed = MusicPlayer.allCases.filter(settings.players.contains)
         let hasPlayer = settings.allowAllApps

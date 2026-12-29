@@ -89,6 +89,9 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
         menu.addItem(item("Fond transparent", checked: settings.transparentBackground) { [weak self] in
             self?.change { $0.transparentBackground.toggle() }
         })
+        menu.addItem(item("Paroles", checked: settings.showsLyrics) { [weak self] in
+            self?.change { $0.showsLyrics.toggle() }
+        })
 
         let screens = DisplayInfo.connected()
         menu.addItem(submenu("Écrans", screens.map { screen in

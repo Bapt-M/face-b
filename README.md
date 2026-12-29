@@ -31,7 +31,8 @@ Les pochettes des images de cette page sont inventées.
 | **Proche** | <img src="docs/screenshots/day-close.jpg" alt="Cadrage proche, de jour" width="400"> | <img src="docs/screenshots/night-close.jpg" alt="Cadrage proche, de nuit" width="400"> |
 | **Télévision** | <img src="docs/screenshots/day-television.jpg" alt="Cadrage télévision, de jour" width="400"> | <img src="docs/screenshots/night-television.jpg" alt="Cadrage télévision, de nuit" width="400"> |
 
-Le cadrage télévision regarde le meuble de dessus, à 45°, avec son bord avant sur le bas de l'écran.
+Le cadrage télévision est la vue depuis un canapé : bien en face, à 3,50 m du meuble et 1,30 m de haut, avec le bord avant
+du meuble sur le bas de l'écran.
 
 En mode automatique, le jour va de 8 h à 19 h.
 
@@ -42,6 +43,8 @@ En mode automatique, le jour va de 8 h à 19 h.
 - **Le bureau se clique.** Les pochettes « précédent » et « suivant » changent de morceau, la platine lance ou
   met en pause, la lampe s'allume et s'éteint. Les autres pochettes ouvrent le lecteur de musique. Ces zones se
   désactivent dans les réglages. Une zone peut recouvrir une icône du bureau placée en dessous.
+- **Les paroles s'affichent sur le mur**, si vous les activez, et suivent le morceau. On les place où l'on veut,
+  avec une position par cadrage.
 - **La pièce se change.** On déplace, ajoute ou retire des objets, et chaque cadre reçoit sa propre image.
 - **Deux rendus.** Un rendu réaliste, ou une 3D simple calculée en direct, avec un fond transparent possible
   pour garder son fond d'écran.
@@ -154,6 +157,12 @@ montrent alors les derniers morceaux écoutés, comme avec Spotify et Apple Musi
 Deezer n'enregistre sa file qu'environ une fois par minute. Après le lancement d'une nouvelle playlist, les
 pochettes peuvent donc mettre jusqu'à une minute à arriver. Ensuite, elles suivent chaque changement de morceau.
 
+### Les paroles
+
+Elles sont désactivées au départ. On les active dans le menu ou dans Réglages > Paroles, et on y glisse le bloc
+pour le placer. Elles viennent de [LRCLIB](https://lrclib.net), une base libre et sans compte. Seules les
+paroles synchronisées s'affichent : si un morceau n'en a pas, le mur reste vide et les réglages le signalent.
+
 ## Limites connues
 
 - Essayé uniquement sur un Mac Apple Silicon sous macOS 26, avec Deezer. Spotify, Apple Music, les Mac Intel
@@ -171,9 +180,14 @@ macOS ».
 
 Les réglages et la disposition de la pièce sont enregistrés dans `~/Library/Application Support/FaceB`.
 
-Une seule fonction utilise le réseau : les pochettes des prochains morceaux. Face B envoie à `api.deezer.com`
-le numéro de chaque morceau, sans compte ni cookie, et télécharge les images depuis les serveurs de Deezer.
-Elle se désactive dans Réglages > Deezer. L'application ne fait alors aucune requête.
+Deux fonctions utilisent le réseau, sans compte ni cookie :
+
+- **Les pochettes des prochains morceaux**, actives au départ. Face B envoie à `api.deezer.com` le numéro de
+  chaque morceau et télécharge les images depuis les serveurs de Deezer. Réglage : Réglages > Deezer.
+- **Les paroles**, désactivées au départ. Face B envoie à `lrclib.net` le titre, l'artiste et la durée du
+  morceau en cours. Réglage : Réglages > Paroles.
+
+Si les deux sont désactivées, l'application ne fait aucune requête.
 
 ## Développer
 
@@ -184,7 +198,7 @@ scripts/test.sh
 | Dossier | Contenu |
 | --- | --- |
 | `Sources/FaceBCore` | Types partagés, réglages, disposition de la pièce |
-| `Sources/NowPlaying` | Lecture et commandes des lecteurs, file d'attente de Deezer |
+| `Sources/NowPlaying` | Lecture et commandes des lecteurs, file d'attente de Deezer, recherche des paroles |
 | `Sources/RoomKit` | La pièce en 3D simple et le rendu réaliste |
 | `Sources/Editor` | L'éditeur « Aménager » |
 | `Sources/DesktopShell` | Fenêtres du bureau, menu, réglages |
@@ -199,6 +213,7 @@ qu'après une modification des sources de mediaremote-adapter : le composant com
 - Code : licence MIT, voir [LICENSE](LICENSE).
 - Modèles et textures : [Poly Haven](https://polyhaven.com), CC0 1.0. Liste et auteurs dans
   [docs/ASSETS.md](docs/ASSETS.md).
+- Paroles : [LRCLIB](https://lrclib.net). Aucune parole n'est livrée avec l'application.
 - mediaremote-adapter : BSD 3 clauses, voir [THIRD_PARTY.md](THIRD_PARTY.md).
 
 Face B est un projet indépendant. Il n'est ni affilié à l'application commerciale qui l'a inspiré, ni à
@@ -208,6 +223,7 @@ Deezer, Spotify ou Apple.
 
 Face B is an open source (MIT) macOS app that shows a near-photorealistic living room with a working turntable
 on your desktop, behind the icons. It follows Deezer by default. Spotify and Apple Music can be switched on but
-have not been tested yet; web browsers are never followed. It needs macOS 15 or later and builds with the
+have not been tested yet; web browsers are never followed. Synced lyrics from LRCLIB can be shown on the wall
+(off by default). It needs macOS 15 or later and builds with the
 Command Line Tools only (see [Installer](#installer)). It is not notarised and relies on a private macOS
 interface, so a system update may break it. The interface is in French.
