@@ -51,6 +51,7 @@ public struct SettingsView: View {
                         get: { model.isScreenEnabled(screen.id) },
                         set: { model.setScreen(screen.id, enabled: $0) }))
                 }
+                caption("Si aucun écran coché n’est branché, le salon s’affiche sur l’écran du Mac.")
             }
             Section("Démarrage") {
                 Toggle("Ouvrir Face B à la connexion", isOn: Binding(
@@ -74,13 +75,13 @@ public struct SettingsView: View {
         case .ready:
             if model.settings.transparentBackground { caption("Indisponible avec le fond transparent.") }
         case .available:
-            LabeledContent("Votre décor aménagé s’affiche en 3D simple.") {
+            LabeledContent("Ce cadrage de votre décor s’affiche en 3D simple.") {
                 Button("Calculer") { model.delegate?.shellComputeRoom(true) }
             }
             caption("Blender calcule les images sur ce Mac, en arrière-plan. "
-                + "Comptez de 20 à 40 minutes selon le Mac. Le bureau change tout seul à la fin.")
+                + "Comptez de 10 à 40 minutes selon le Mac. Le bureau change tout seul à la fin.")
         case .needsBlender:
-            caption("Votre décor aménagé s’affiche en 3D simple. Pour le rendu réaliste, installez Blender "
+            caption("Ce cadrage de votre décor s’affiche en 3D simple. Pour le rendu réaliste, installez Blender "
                 + "(gratuit, blender.org), puis rouvrez cette fenêtre.")
         case .computing(let progress):
             LabeledContent {

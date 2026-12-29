@@ -50,6 +50,7 @@ public struct RealisticPack: Sendable {
     let size: CGSize
     let lowered: Int
     let raised: Int
+    /// A framing is missing when the images were computed before it existed.
     let views: [CameraFraming: View]
     private let hasCustomView: Bool
 
@@ -68,9 +69,10 @@ public struct RealisticPack: Sendable {
             guard
                 let view = info.views[Self.customView] ?? info.views[framing.rawValue], view.crop.count == 4, view.labelRect.count == 4,
                 view.label.count == 9, view.quads.allSatisfy({ $0.h.count == 9 }), view.turntable.count == 4
-            else { return nil }
+            else { continue }
             views[framing] = view
         }
+        guard !views.isEmpty else { return nil }
         self.views = views
     }
 
@@ -94,6 +96,12 @@ public struct RealisticPack: Sendable {
         return objects == RoomScene.defaultLayout().objects && layout.customCamera == nil
     }
 
+    public func shows(_ framing: CameraFraming) -> Bool { views[framing] != nil }
+
+    public func hasSameImages(as other: RealisticPack?) -> Bool {
+        directory == other?.directory && Set(views.keys) == other.map { Set($0.views.keys) }
+    }
+
     static func pictureName(_ index: Int) -> String { "frame\(index)" }
 
     func url(_ framing: CameraFraming, _ light: Light, _ kind: String) -> URL {
@@ -104,10 +112,11 @@ public struct RealisticPack: Sendable {
         return FileManager.default.fileExists(atPath: compact.path) ? compact : file.appendingPathExtension("exr")
     }
 
-    /// Scale and offset that fill a view with the image, centred.
-    func placement(in view: CGSize) -> (scale: CGFloat, origin: CGPoint) {
+    /// Scale and offset that fill a view with the image, centred. The bottom is never cut where the furniture touches it.
+    func placement(in view: CGSize, _ framing: CameraFraming) -> (scale: CGFloat, origin: CGPoint) {
+        let isAtBottom = framing == .television && !hasCustomView
         let scale = max(view.width / size.width, view.height / size.height)
         return (scale, CGPoint(
-            x: (view.width - size.width * scale) / 2, y: (view.height - size.height * scale) / 2))
+            x: (view.width - size.width * scale) / 2, y: (view.height - size.height * scale) * (isAtBottom ? 1 : 0.5)))
     }
 }

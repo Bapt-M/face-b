@@ -22,13 +22,16 @@ viennent après sont rangés sur le meuble.
 
 Les pochettes des images de cette page sont inventées.
 
-## Jour et nuit, trois cadrages
+## Jour et nuit, quatre cadrages
 
 | | Jour | Nuit |
 | :---: | :---: | :---: |
 | **Large** | <img src="docs/screenshots/day-wide.jpg" alt="Cadrage large, de jour" width="400"> | <img src="docs/screenshots/night-wide.jpg" alt="Cadrage large, de nuit" width="400"> |
 | **Moyen** | <img src="docs/screenshots/day-mid.jpg" alt="Cadrage moyen, de jour" width="400"> | <img src="docs/screenshots/night-mid.jpg" alt="Cadrage moyen, de nuit" width="400"> |
 | **Proche** | <img src="docs/screenshots/day-close.jpg" alt="Cadrage proche, de jour" width="400"> | <img src="docs/screenshots/night-close.jpg" alt="Cadrage proche, de nuit" width="400"> |
+| **Télévision** | <img src="docs/screenshots/day-television.jpg" alt="Cadrage télévision, de jour" width="400"> | <img src="docs/screenshots/night-television.jpg" alt="Cadrage télévision, de nuit" width="400"> |
+
+Le cadrage télévision regarde le meuble de dessus, à 45°, avec son bord avant sur le bas de l'écran.
 
 En mode automatique, le jour va de 8 h à 19 h.
 
@@ -37,14 +40,14 @@ En mode automatique, le jour va de 8 h à 19 h.
 - **La musique se voit.** Pochette en cours, étiquette du disque et position du bras suivent la lecture. Avec
   Deezer, le bac montre aussi les prochains morceaux.
 - **Le bureau se clique.** Les pochettes « précédent » et « suivant » changent de morceau, la platine lance ou
-  met en pause, la lampe s'allume et s'éteint. Ces zones se désactivent dans les réglages. Une zone peut
-  recouvrir une icône du bureau placée en dessous.
+  met en pause, la lampe s'allume et s'éteint. Les autres pochettes ouvrent le lecteur de musique. Ces zones se
+  désactivent dans les réglages. Une zone peut recouvrir une icône du bureau placée en dessous.
 - **La pièce se change.** On déplace, ajoute ou retire des objets, et chaque cadre reçoit sa propre image.
 - **Deux rendus.** Un rendu réaliste, ou une 3D simple calculée en direct, avec un fond transparent possible
   pour garder son fond d'écran.
 - **Le Mac reste tranquille.** Le rendu s'arrête quand des fenêtres couvrent le bureau, quand l'écran dort ou
   quand la session est inactive. « Réduire les animations » est respecté.
-- **Plusieurs écrans**, au choix.
+- **Plusieurs écrans**, au choix. Si aucun écran choisi n'est branché, le salon passe sur celui du Mac.
 
 Tout se règle depuis l'icône en forme de disque dans la barre des menus.
 
@@ -130,9 +133,10 @@ bouge : le bras, l'étiquette du disque, les pochettes, les images des cadres et
 fournies correspondent au décor d'origine.
 
 Un décor aménagé s'affiche d'abord en 3D simple. Si [Blender](https://www.blender.org) est installé, le bouton
-« Calculer » des réglages refait les images pour ce décor, sur votre Mac et en arrière-plan. Comptez de 20 à
+« Calculer » des réglages refait les images pour ce décor, sur votre Mac et en arrière-plan. Comptez de 10 à
 40 minutes selon le Mac et environ 300 Mo de disque. Seul le dernier décor calculé est gardé.
-Changer l'image d'un cadre ne demande pas de nouveau calcul.
+Changer l'image d'un cadre ne demande pas de nouveau calcul. Si un cadrage manque à un décor déjà calculé, il
+s'affiche en 3D simple, et « Calculer » n'ajoute que ses images.
 
 Sur un Mac M5, un disque qui tourne demande environ 2 % d'un cœur et 260 Mo de mémoire en rendu réaliste, 9 %
 et 900 Mo en 3D simple. Rien n'est dessiné quand le bureau est couvert.

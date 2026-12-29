@@ -48,6 +48,7 @@ extension CameraFraming {
         case .wide: "Large"
         case .mid: "Moyen"
         case .close: "Proche"
+        case .television: "Télévision"
         }
     }
 }

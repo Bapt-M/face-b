@@ -41,6 +41,7 @@ func makePlayer() -> any NowPlayingProviding {
 enum DebugHarness {
     static func run(_ app: AppController) {
         setvbuf(stdout, nil, _IOLBF, 0)
+        if app.player is FakePlayer { app.openApplication = { print("would open \($0.lastPathComponent)") } }
         guard let script = ProcessInfo.processInfo.environment["FACEB_SCRIPT"] else { return }
         Task {
             for step in script.split(separator: ";") {
@@ -59,7 +60,8 @@ enum DebugHarness {
         case "click":
             let labels = [
                 "previous": "Morceau précédent", "next": "Morceau suivant", "turntable": "Lecture ou pause",
-                "lamp": "Allumer ou éteindre la lampe",
+                "lamp": "Allumer ou éteindre la lampe", "current": "Ouvrir le lecteur de musique",
+                "stack": "Ouvrir le lecteur de musique (autres pochettes)",
             ]
             let panels = app.zones.panelWindows.filter { $0.contentView?.accessibilityLabel() == labels[argument] }
             print("panels: \(panels.count)")

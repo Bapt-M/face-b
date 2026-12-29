@@ -81,11 +81,12 @@ public final class RealisticRoom: DesktopRoom {
     }
 
     public init?(pack: RealisticPack, layout: RoomLayout = RoomLayout()) {
-        guard let renderer = RealisticRenderer(pack: pack) else { return nil }
+        guard let first = CameraFraming.allCases.first(where: pack.shows), let renderer = RealisticRenderer(pack: pack) else { return nil }
         self.pack = pack
         self.renderer = renderer
         self.layout = layout
-        frame = RealisticFrame(.wide, pack, renderer.images)
+        framing = first
+        frame = RealisticFrame(first, pack, renderer.images)
         for quad in pack.views.values.flatMap(\.quads) where slots[quad.name] == nil {
             slots[quad.name] = Slot()
             slots[quad.name]?.aspect = quad.aspect ?? 1
@@ -196,7 +197,7 @@ public final class RealisticRoom: DesktopRoom {
         let previous = frameLoad
         frameLoad = Task { [weak self] in
             await previous?.value
-            guard let self, framing == self.framing, framing != frame.framing else { return }
+            guard let self, framing == self.framing, framing != frame.framing, pack.shows(framing) else { return }
             let next = RealisticFrame(framing, pack, renderer.images)
             await next.load(lights)
             for light in lights {
@@ -310,6 +311,7 @@ public final class RealisticRoom: DesktopRoom {
         case .wide: (0.1, 0.75)
         case .mid: (-0.1, 0.55)
         case .close: (-0.35, 0.3)
+        case .television: (-0.35, 0.3)
         }
         return Float(pow(2, day + (dark - day) * Self.smooth(night)))
     }
@@ -320,7 +322,7 @@ public final class RealisticRoom: DesktopRoom {
         typealias U = RealisticRenderer.Uniforms
         var u = U()
         var textures: [(any MTLTexture)?] = Array(repeating: nil, count: RealisticRenderer.textureCount)
-        let (scale, origin) = pack.placement(in: size)
+        let (scale, origin) = pack.placement(in: size, frame.framing)
         u.origin = SIMD2(Float(-origin.x / scale), Float(-origin.y / scale))
         u.step = SIMD2(repeating: Float(1 / scale))
         u.size = SIMD2(Float(pack.size.width), Float(pack.size.height))
@@ -381,8 +383,10 @@ public final class RealisticRoom: DesktopRoom {
 
     public func hotspotRect(_ hotspot: Hotspot, viewSize: CGSize) -> CGRect? {
         guard let view = pack.views[framing], viewSize.width > 0, viewSize.height > 0 else { return nil }
-        func box(_ name: String) -> CGRect? {
-            guard let corners = view.quads.first(where: { $0.name == name })?.corners, corners.count == 4 else { return nil }
+        /// Around every sleeve whose name starts with `prefix`.
+        func box(_ prefix: String) -> CGRect? {
+            let corners = view.quads.filter { $0.name.hasPrefix(prefix) && $0.corners.count == 4 }.flatMap(\.corners)
+            guard !corners.isEmpty else { return nil }
             let xs = corners.map { $0[0] }, ys = corners.map { $0[1] }
             return CGRect(x: xs.min()!, y: ys.min()!, width: xs.max()! - xs.min()!, height: ys.max()! - ys.min()!)
         }
@@ -392,8 +396,10 @@ public final class RealisticRoom: DesktopRoom {
         case .next: box("next")
         case .turntable: rect(view.turntable)
         case .lamp: view.lamp.flatMap { $0.count == 4 ? rect($0) : nil }
+        case .current: box("current")
+        case .stack: box("stack")
         }
-        let (scale, origin) = pack.placement(in: viewSize)
+        let (scale, origin) = pack.placement(in: viewSize, framing)
         guard let found else { return nil }
         let shown = CGRect(
             x: found.minX * scale + origin.x, y: found.minY * scale + origin.y,

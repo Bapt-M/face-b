@@ -102,6 +102,8 @@ extension RoomScene {
             case .next: placed.assetID == RoomAssets.nextSleeveID
             case .turntable: placed.assetID == RoomAssets.turntableID
             case .lamp: object.lamp != nil
+            case .current: placed.assetID == RoomAssets.currentSleeveID
+            case .stack: placed.assetID == RoomAssets.recentStackID
             }
         }
         return match.flatMap { rect(of: $0.id, viewSize: viewSize) }

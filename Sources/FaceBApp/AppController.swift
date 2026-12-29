@@ -32,6 +32,13 @@ final class AppController: NSObject, DesktopShellDelegate {
     private var lampOverride: Bool?
     private var ambience: Ambience
     private var zoneRefreshPending = false
+    /// Replaced in development runs, which must not open the real players.
+    var openApplication: (URL) -> Void = { url in
+        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration()) { _, error in
+            guard let error else { return }
+            AppController.log.error("Cannot open the player: \(error.localizedDescription, privacy: .public)")
+        }
+    }
 
     init(player: any NowPlayingProviding) {
         self.player = player
@@ -97,7 +104,12 @@ final class AppController: NSObject, DesktopShellDelegate {
             let screen = DisplayInfo.connected().first(where: { $0.id == screenID }),
             RealisticPack.fits(screen.frame.size)
         else { return nil }
-        return baker.pack(for: layout)
+        return readyPack
+    }
+
+    /// The images of the layout, when they include the framing.
+    private var readyPack: RealisticPack? {
+        baker.pack(for: layout).flatMap { $0.shows(settings.framing) ? $0 : nil }
     }
 
     private func makeRoom(for screenID: String) -> any DesktopRoom {
@@ -118,7 +130,9 @@ final class AppController: NSObject, DesktopShellDelegate {
 
     /// Changes between computed images and live 3D where the settings, the layout or the screen ask for it.
     private func updateKinds() {
-        for (id, host) in hosts where (host.room as? RealisticRoom)?.pack.directory != pack(on: id)?.directory {
+        for (id, host) in hosts {
+            let (shown, wanted) = ((host.room as? RealisticRoom)?.pack, pack(on: id))
+            guard shown.map({ !$0.hasSameImages(as: wanted) }) ?? (wanted != nil) else { continue }
             let wasPaused = host.room.isPaused
             host.room.isPaused = true
             host.room = makeRoom(for: id)
@@ -136,7 +150,7 @@ final class AppController: NSObject, DesktopShellDelegate {
         let status: RealisticStatus =
             if let progress = baker.progress {
                 .computing(progress)
-            } else if baker.pack(for: layout) != nil {
+            } else if readyPack != nil {
                 .ready
             } else if let failure = baker.failure {
                 .failed(failure)
@@ -207,6 +221,8 @@ final class AppController: NSObject, DesktopShellDelegate {
             case .next: ("next", "Morceau suivant")
             case .turntable: ("turntable", "Lecture ou pause")
             case .lamp: ("lamp", "Allumer ou éteindre la lampe")
+            case .current: ("current", "Ouvrir le lecteur de musique")
+            case .stack: ("stack", "Ouvrir le lecteur de musique (autres pochettes)")
             }
             return room.hotspotRect(hotspot, viewSize: size).map { (id: id, label: label, rect: $0) }
         }
@@ -223,8 +239,19 @@ final class AppController: NSObject, DesktopShellDelegate {
             guard let isOn = hosts[screenID]?.room.isLampOn else { return }
             lampOverride = !isOn
             hosts.values.map(\.room).forEach(matchLamp)
+        case "current", "stack": openPlayer()
         default: break
         }
+    }
+
+    /// The player of the current record, even after it quit; otherwise a followed one, preferably already running.
+    private func openPlayer() {
+        let followed = MusicPlayer.allCases.filter(settings.players.contains).map(\.bundleID)
+        let running = followed.filter { !NSRunningApplication.runningApplications(withBundleIdentifier: $0).isEmpty }
+        let candidates = [player.state.track?.sourceBundleID].compactMap { $0 } + running + followed
+        let url = candidates.lazy.compactMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }.first
+        guard let url else { return Self.log.notice("No music player to open") }
+        openApplication(url)
     }
 
     // MARK: Player
@@ -297,6 +324,7 @@ final class AppController: NSObject, DesktopShellDelegate {
         (player as? SystemNowPlaying)?.players = settings.players
         desktop.isTransparent = settings.transparentBackground
         updateKinds()
+        showRealisticStatus()
         for room in hosts.values.map(\.room) {
             room.framing = settings.framing
             (room as? RoomScene)?.transparentBackground = settings.transparentBackground

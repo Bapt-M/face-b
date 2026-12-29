@@ -48,12 +48,21 @@ public final class RealisticBaker {
         let files = FileManager.default
         let target = folder(for: layout), partial = target.appendingPathExtension("partial")
         do {
-            // A stopped run of the same layout goes on from where it was.
+            // A stopped run of the same layout goes on from where it was, and a new framing keeps the images of the others.
+            if !files.fileExists(atPath: partial.path), files.fileExists(atPath: target.path) {
+                try files.copyItem(at: target, to: partial)
+            }
             try files.createDirectory(at: partial, withIntermediateDirectories: true)
             let job = partial.appendingPathComponent("room.json"), log = partial.appendingPathComponent("blender.log")
             var room = Self.job(layout, catalog: catalog, output: partial)
             adjust?(&room)
             try JSONEncoder().encode(room).write(to: job)
+            // The log of a run that failed stays readable after a new try.
+            let previous = partial.appendingPathComponent("blender-previous.log")
+            if files.fileExists(atPath: log.path) {
+                try? files.removeItem(at: previous)
+                try? files.moveItem(at: log, to: previous)
+            }
             files.createFile(atPath: log.path, contents: nil)
             let output = try FileHandle(forWritingTo: log)
             let process = Process()

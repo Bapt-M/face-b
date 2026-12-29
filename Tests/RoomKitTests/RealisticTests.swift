@@ -41,7 +41,7 @@ struct RealisticTests {
         #expect(job.objects.first { $0.assetID == RoomAssets.turntableID }?.path == nil)
         for object in job.objects { if let path = object.path { #expect(FileManager.default.fileExists(atPath: path)) } }
         #expect(job.objects.compactMap(\.frame) == [RealisticPack.pictureName(frame)])
-        #expect(Set(job.cameras.keys) == ["wide", "mid", "close"])
+        #expect(Set(job.cameras.keys) == ["wide", "mid", "close", "television"])
 
         let json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(job)) as? [String: Any])
         let camera = try #require((json["cameras"] as? [String: [Any]])?["wide"])
@@ -96,9 +96,57 @@ struct RealisticTests {
         #expect(RealisticPack(directory: URL(fileURLWithPath: "/nowhere")) == nil)
     }
 
+    /// Images computed before a framing existed stay usable for the others.
+    @Test(.enabled(if: RealisticPack.bundled != nil))
+    func aMissingFramingKeepsTheOthers() async throws {
+        let bundled = try #require(RealisticPack.bundled)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        for file in try FileManager.default.contentsOfDirectory(at: bundled.directory, includingPropertiesForKeys: nil)
+        where file.lastPathComponent != "scene.json" && !file.lastPathComponent.hasPrefix("television") {
+            try FileManager.default.createSymbolicLink(
+                at: folder.appendingPathComponent(file.lastPathComponent), withDestinationURL: file)
+        }
+        let data = try Data(contentsOf: bundled.directory.appendingPathComponent("scene.json"))
+        var info = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        var views = try #require(info["views"] as? [String: Any])
+        views["television"] = nil
+        func write() throws {
+            info["views"] = views
+            try JSONSerialization.data(withJSONObject: info).write(to: folder.appendingPathComponent("scene.json"))
+        }
+        try write()
+        let pack = try #require(RealisticPack(directory: folder))
+        #expect(CameraFraming.allCases.filter(pack.shows) == [.wide, .mid, .close])
+        #expect(pack.hasSameImages(as: RealisticPack(directory: folder)))
+        #expect(!pack.hasSameImages(as: bundled) && !pack.hasSameImages(as: nil))
+        let room = try #require(RealisticRoom(pack: pack))
+        room.framing = .television
+        await room.waitUntilLoaded()
+        #expect(room.hotspotRect(.turntable, viewSize: CGSize(width: 1512, height: 982)) == nil)
+        views["wide"] = nil
+        try write()
+        #expect(RealisticPack(directory: folder).flatMap { RealisticRoom(pack: $0) } != nil)
+        #expect(!pack.hasSameImages(as: RealisticPack(directory: folder)))
+        views = [:]
+        try write()
+        #expect(RealisticPack(directory: folder) == nil)
+    }
+
+    /// The front edge of the furniture stays at the bottom of the screen: only the top is cut.
+    @Test(.enabled(if: RealisticPack.bundled != nil))
+    func televisionViewIsCutAtTheTopOnly() throws {
+        let pack = try #require(RealisticPack.bundled), size = CGSize(width: 1920, height: 1080)
+        let television = pack.placement(in: size, .television), wide = pack.placement(in: size, .wide)
+        #expect(abs(television.origin.y + pack.size.height * television.scale - size.height) < 0.01)
+        #expect(abs(wide.origin.y * 2 + pack.size.height * wide.scale - size.height) < 0.01)
+    }
+
     @Test(.enabled(if: RealisticPack.bundled != nil))
     func bundledImagesAreComplete() throws {
         let pack = try #require(RealisticPack.bundled)
+        #expect(pack.views.count == CameraFraming.allCases.count)
         for (framing, view) in pack.views {
             #expect(Set(view.quads.map(\.name)).isSuperset(of: ["previous", "current", "next", "stack0"]))
             for light in RealisticPack.Light.allCases {
@@ -119,7 +167,12 @@ struct RealisticTests {
         for framing in CameraFraming.allCases {
             room.framing = framing
             for size in [CGSize(width: 1512, height: 982), CGSize(width: 1920, height: 1080), CGSize(width: 1024, height: 768)] {
-                for spot in [Hotspot.previous, .next, .turntable] {
+                for spot in [Hotspot.previous, .next, .turntable, .current, .stack] {
+                    // A 4:3 screen cuts the picture before the other sleeves in the close view.
+                    if spot == .stack, framing == .close, size.width / size.height < 1.4 {
+                        #expect(room.hotspotRect(spot, viewSize: size) == nil)
+                        continue
+                    }
                     let rect = try #require(room.hotspotRect(spot, viewSize: size))
                     #expect(CGRect(origin: .zero, size: size).contains(rect))
                 }

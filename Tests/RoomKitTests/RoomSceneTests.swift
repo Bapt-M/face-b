@@ -230,9 +230,22 @@ struct RoomSceneTests {
                 }
                 let turntable = try #require(scene.hotspotRect(.turntable, viewSize: size))
                 #expect(turntable.minY > size.height * 0.06, "\(framing) \(size)")
-                #expect(turntable.maxY < size.height * 0.88, "\(framing) \(size)")
+                // The television view has no room for the Dock: the front edge of the furniture is on the edge.
+                #expect(turntable.maxY < size.height * (framing == .television ? 0.99 : 0.88), "\(framing) \(size)")
                 #expect(turntable.minX > 1 && turntable.maxX < size.width - 1)
             }
+        }
+    }
+
+    @Test func televisionViewHidesTheFrontOfTheFurniture() throws {
+        for size in Self.screens {
+            let aspect = Float(size.width / size.height)
+            let camera = Framing.of(.television, aspect: aspect).camera(aspect: aspect)
+            let left = try #require(camera.project([-1.22, 0.68, 0.561], size))
+            let right = try #require(camera.project([1.22, 0.68, 0.561], size))
+            #expect(abs(left.y - size.height) < 1 && abs(right.y - size.height) < 1, "\(size) \(left) \(right)")
+            #expect(left.x > 0 && right.x < size.width)
+            #expect(abs(camera.forward.y + Float(0.5).squareRoot()) < 0.001 && abs(camera.forward.x) < 0.001)
         }
     }
 

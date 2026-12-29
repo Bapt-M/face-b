@@ -31,6 +31,15 @@ private let left = DisplayInfo(id: "B", name: "Second", frame: CGRect(x: -1920, 
     #expect(ScreenSelection.selected(from: [main], enabled: ["gone"]).isEmpty)
 }
 
+@Test func builtInScreenStandsInForMissingScreens() {
+    var mac = main
+    mac.isBuiltIn = true
+    #expect(ScreenSelection.selected(from: [mac], enabled: ["B"]) == [mac])
+    #expect(ScreenSelection.selected(from: [mac, left], enabled: ["B"]) == [left])
+    #expect(ScreenSelection.selected(from: [mac, left], enabled: ["gone"]) == [mac])
+    #expect(ScreenSelection.selected(from: [mac], enabled: []).isEmpty)
+}
+
 @Test func switchingScreensKeepsDisconnectedChoices() {
     let both = [main, left]
     #expect(ScreenSelection.setting("A", enabled: false, in: nil, connected: both) == ["B"])

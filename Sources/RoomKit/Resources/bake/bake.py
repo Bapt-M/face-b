@@ -95,7 +95,7 @@ box('l1',(X0-.2,0,0),(X0,Y1,wz0),wall); box('l2',(X0-.2,0,wz1),(X0,Y1,Z1),wall)
 box('l3',(X0-.2,0,wz0),(X0,wy0,wz1),wall); box('l4',(X0-.2,wy1,wz0),(X0,Y1,wz1),wall)
 box('r',(X1,0,0),(X1+.2,Y1,Z1),wall); box('f',(X0-.2,0,Z1),(X1+.2,Y1,Z1+.2),wall)
 ceil,_,cb=mat('ceil'); cb.inputs['Base Color'].default_value=(.75,.72,.67,1); cb.inputs['Roughness'].default_value=.9
-box('ceil',(X0-.2,Y1,-.2),(X1+.2,Y1+.2,Z1+.2),ceil)
+roof=box('ceil',(X0-.2,Y1,-.2),(X1+.2,Y1+.2,Z1+.2),ceil)
 floor,t,b=pbr('floor',TEX+'/oak_wood_planks_Diffuse.jpg',TEX+'/oak_wood_planks_Rough.jpg',TEX+'/oak_wood_planks_nor_gl.jpg',(1/1.9,)*3,'Object',tint=(.80,.70,.58),nstr=1.3,rmul=.85,radd=.05,sat=.72,val=.85)
 b.inputs['Coat Weight'].default_value=.12; b.inputs['Coat Roughness'].default_value=.25
 box('floor',(X0-.2,-.1,-.2),(X1+.2,0,Z1+.2),floor)
@@ -314,7 +314,7 @@ def pixels(path):
     i=bpy.data.images.load(path); w_,h_=i.size; p=np.empty(w_*h_*4,np.float32); i.pixels.foreach_get(p); bpy.data.images.remove(i); return p.reshape(h_,w_,4)
 def write(path,g):
     g=np.ascontiguousarray(g,dtype=np.float32); g[...,3]=1
-    i=bpy.data.images.new('g',g.shape[1],g.shape[0],float_buffer=True,alpha=False); i.colorspace_settings.name='Linear Rec.709'; i.pixels.foreach_set(g.ravel()); i.save_render(path,scene=sc); bpy.data.images.remove(i)
+    i=bpy.data.images.new('g',g.shape[1],g.shape[0],float_buffer=True,alpha=False); i.colorspace_settings.name='Linear Rec.709'; i.pixels.foreach_set(g.ravel()); t=path+'.tmp.exr'; i.save_render(t,scene=sc); os.replace(t,path); bpy.data.images.remove(i)  # never a half-written image: it would be kept
 def pair(stem,spp,crop=None):
     t0=stem+'.tmp0.exr'; t1=stem+'.tmp1.exr'; f.exr_codec='ZIP'
     paint(0); shoot(t0,spp,crop); paint(.8); shoot(t1,spp,crop); f.exr_codec='PIZ'
@@ -378,11 +378,13 @@ if os.path.exists(ip): info=json.load(open(ip))
 only=cfg.get('views') or list(cfg['cameras'])
 for name in only:
     p,q,fov=cfg['cameras'][name]; cam.matrix_world=Matrix.Translation(P(*p))@(R@Quaternion((q[3],q[0],q[1],q[2])).to_matrix()).to_4x4()
+    roof.visible_camera=p[1]<Y1  # a camera above the ceiling looks through it, and the light stays the same
     cd.lens=12/math.tan(math.radians(fov/2)); cd.dof.use_dof=True; foc=Vector(TT['position'])
-    cd.dof.focus_distance=(P(foc.x,foc.y+.12,foc.z+.1)-P(*p)).length; cd.dof.aperture_fstop={'wide':9,'mid':6.3,'close':5}.get(name,6.3)
+    cd.dof.focus_distance=(P(foc.x,foc.y+.12,foc.z+.1)-P(*p)).length; cd.dof.aperture_fstop={'wide':9,'mid':6.3,'close':5,'television':9}.get(name,6.3)
     pose(0,.4); bpy.context.view_layer.update()
     b=bounds(tt); m=(b[2]-b[0])*.12; crop=[max(0,int(b[0]-m)),max(0,int(b[1]-m)),min(W,int(b[2]+m*1.6)),min(H,int(b[3]+m*.6))]
-    crop=reach(crop); print('CROP',name,crop,flush=True)
+    known=info['views'].get(name)  # a continued run keeps its rectangle: the images already made have its size
+    crop=known['crop'] if known else reach(crop); print('CROP',name,crop,flush=True)
     # label plane, 0.1 m square centred on the spindle
     M=root.matrix_world; lc=[M@Vector((-.055+x,y,.12625)) for x,y in ((-.05,-.05),(.05,-.05),(.05,.05),(-.05,.05))]
     lx,ly=zip(*[uv(k) for k in lc]); ell=[max(0,int(min(lx))-4-crop[0]),max(0,int(min(ly))-4-crop[1]),min(crop[2],int(max(lx))+5)-crop[0],min(crop[3],int(max(ly))+5)-crop[1]]
@@ -395,13 +397,18 @@ for name in only:
         if all(map(ahead,w4)): Q.append((sum((v-eye).length for v in w4),k,(w4[1]-w4[0]).length/max(1e-6,(w4[3]-w4[0]).length),[uv(v) for v in w4]))
     for _,k,asp,c4 in sorted(Q): V['quads'].append({'name':k,'aspect':asp,'h':homog(c4,[(0,1),(1,1),(1,0),(0,0)]),'corners':c4})
     V['turntable']=bounds(tt); lamp_=of('desk_lamp_arm_01','vintage_oil_lamp'); V['lamp']=bounds(lamp_) if lamp_ else None
-    info['views'][name]=V; json.dump(info,open(ip,'w'))
+    info['views'][name]=V
+    with open(ip+'.tmp','w') as h: json.dump(info,h)
+    os.replace(ip+'.tmp',ip)
     for l in LIGHTS:
         light(l); pose(0,.4)
         if not cfg.get('skipFull') and not os.path.exists(f'{OUT}/{name}-{l}.gain.exr'): layers(f'{OUT}/{name}-{l}',SPP)
         if not cfg.get('skipArm'):
+            todo=[s for s in states[::cfg.get('every',1)] if not os.path.exists(f'{OUT}/{name}-{l}-{s[0]}.label.exr')]
+            if not todo: print('KEPT',name,l,flush=True); continue
+            if todo[0][0]!='rest': todo.insert(0,states[0])  # the others are compared with it
             ref=None; base=pixels(f'{OUT}/{name}-{l}.base.exr')[H-crop[3]:H-crop[1],crop[0]:crop[2]].copy()
-            for (n,y,lift) in states[::cfg.get('every',1)]:
+            for (n,y,lift) in todo:
                 pose(y,lift); ref=armlayers(f'{OUT}/{name}-{l}-{n}',ARMSPP,crop,ref,ell,base)
         print('PROGRESS',name,l,flush=True)
 # ---------- tone curve: 48 cube over log2 exposure -12..+8

@@ -23,4 +23,6 @@ public enum CameraFraming: String, Sendable, Codable, CaseIterable {
     case wide
     case mid
     case close
+    /// From the front, 45 degrees down on the top of the furniture.
+    case television
 }

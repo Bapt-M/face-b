@@ -55,6 +55,8 @@ struct Framing {
     var fieldOfView: Float
     var low: SIMD3<Float>
     var high: SIMD3<Float>
+    /// The lowest point of the box touches the bottom of the screen, instead of staying above the Dock.
+    var touchesBottom = false
 
     /// Fractions of the screen kept free: the menu bar is at the top, the Dock usually at the bottom.
     static let insets = (top: Float(0.07), bottom: Float(0.13), side: Float(0.03))
@@ -72,6 +74,11 @@ struct Framing {
         case .close:
             return Framing(
                 yaw: 3, pitch: -19, fieldOfView: 26, low: [-0.94, 0.62, 0.1], high: [0.40, 1.22, 0.5])
+        case .television:
+            // The top of the sideboard, with its front edge on the edge of the screen: its doors stay hidden.
+            return Framing(
+                yaw: 0, pitch: -45, fieldOfView: 28, low: [-1.222, 0.68, 0.04], high: [1.222, 0.98, 0.561],
+                touchesBottom: true)
         }
     }
 
@@ -84,14 +91,15 @@ struct Framing {
                 i & 1 == 0 ? low.x : high.x, i & 2 == 0 ? low.y : high.y, i & 4 == 0 ? low.z : high.z))
         }
         let tanY = tan(fieldOfView * .pi / 360), tanX = tanY * max(aspect, 0.1)
+        let bottom = touchesBottom ? 0 : Self.insets.bottom
         let (kx, kt, kb) = (
-            tanX * (1 - 2 * Self.insets.side), tanY * (1 - 2 * Self.insets.top), tanY * (1 - 2 * Self.insets.bottom))
+            tanX * (1 - 2 * Self.insets.side), tanY * (1 - 2 * Self.insets.top), tanY * (1 - 2 * bottom))
         // In view axes, a point is visible when x - cx <= kx * (cz - z), and so on for each side.
         let right = points.map { $0.x + kx * $0.z }.max()!, left = points.map { $0.x - kx * $0.z }.min()!
         let up = points.map { $0.y + kt * $0.z }.max()!, down = points.map { $0.y - kb * $0.z }.min()!
         let z = max((right - left) / (2 * kx), (up - down) / (kt + kb))
         let x = ((right - kx * z) + (left + kx * z)) / 2
-        let y = ((up - kt * z) + (down + kb * z)) / 2
+        let y = touchesBottom ? down + kb * z : ((up - kt * z) + (down + kb * z)) / 2
         return RoomCamera(
             position: orientation.act([x, y, z]), orientation: orientation, fieldOfView: fieldOfView)
     }

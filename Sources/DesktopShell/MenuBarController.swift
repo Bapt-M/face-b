@@ -91,9 +91,9 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
         })
 
         let screens = DisplayInfo.connected()
-        let selected = Set(ScreenSelection.selected(from: screens, enabled: settings.enabledDisplayIDs).map(\.id))
         menu.addItem(submenu("Écrans", screens.map { screen in
-            let isOn = selected.contains(screen.id)
+            // The choice itself: a screen that only stands in for a missing one stays unchecked.
+            let isOn = settings.enabledDisplayIDs?.contains(screen.id) ?? true
             return item(screen.name, checked: isOn) { [weak self] in
                 self?.change {
                     $0.enabledDisplayIDs = ScreenSelection.setting(

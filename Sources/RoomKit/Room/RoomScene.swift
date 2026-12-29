@@ -9,6 +9,10 @@ public enum Hotspot: Hashable, CaseIterable, Sendable {
     case next
     case turntable
     case lamp
+    /// The sleeve of the current track.
+    case current
+    /// The row of sleeves of the other tracks.
+    case stack
 }
 
 /// The living room: loads and places the objects, follows the player, and lights the whole.
