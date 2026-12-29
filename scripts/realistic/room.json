@@ -1,0 +1,22 @@
+{
+  "resources": "../../Sources/RoomKit/Resources",
+  "output": "../../.bake",
+  "objects": [
+    {"assetID": "modern_wooden_cabinet", "position": [0, 0, 0.31], "rotationY": 0.0, "scale": 1, "path": "modern_wooden_cabinet.usdz"},
+    {"assetID": "faceb.turntable", "position": [-0.53, 0.68, 0.31], "rotationY": 0.0, "scale": 1},
+    {"assetID": "faceb.sleeve.previous", "position": [-0.96, 0.68, 0.25], "rotationY": 0.1745329, "scale": 1},
+    {"assetID": "faceb.sleeve.current", "position": [-0.1, 0.68, 0.24], "rotationY": -0.0872665, "scale": 1},
+    {"assetID": "faceb.sleeve.next", "position": [0.25, 0.68, 0.24], "rotationY": -0.1396263, "scale": 1},
+    {"assetID": "faceb.sleeves.recent", "position": [0.69, 0.68, 0.3], "rotationY": 0.1047198, "scale": 1},
+    {"assetID": "desk_lamp_arm_01", "position": [-1.2126, 0.591, 0.2], "rotationY": 0.0, "scale": 1, "path": "desk_lamp_arm_01.usdz"},
+    {"assetID": "marble_bust_01", "position": [1.09, 0.68, 0.26], "rotationY": -0.418879, "scale": 1, "path": "marble_bust_01.usdz"},
+    {"assetID": "hanging_picture_frame_01", "position": [0.36, 1.55, 0], "rotationY": 0.0, "scale": 1, "path": "hanging_picture_frame_01.usdz", "frame": "frame8"},
+    {"assetID": "potted_plant_01", "position": [-1.86, 0, 0.48], "rotationY": 0.6981317, "scale": 1, "path": "potted_plant_01.usdz"},
+    {"assetID": "mid_century_lounge_chair", "position": [1.93, 0, 0.72], "rotationY": -0.5934119, "scale": 1, "path": "mid_century_lounge_chair.usdz"}
+  ],
+  "cameras": {
+    "wide": [[0.6631324, 1.5787315, 5.952051], [-0.060990434, 0.043538023, 0.0026628994, 0.9971848], 30],
+    "mid": [[0.25677514, 1.5600257, 3.7303348], [-0.09578737, 0.034738824, 0.0033449684, 0.99478984], 28],
+    "close": [[-0.15851098, 1.5899267, 2.4073703], [-0.16499105, 0.02581795, 0.0043204427, 0.98594767], 26]
+  }
+}

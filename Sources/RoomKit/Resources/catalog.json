@@ -1,0 +1,20 @@
+[
+  {"id": "modern_wooden_cabinet", "name": "Meuble bas en noyer", "file": "modern_wooden_cabinet.usdz", "category": "meuble", "support": "floor", "defaultScale": 1},
+  {"id": "mid_century_lounge_chair", "name": "Fauteuil en cuir années 70", "file": "mid_century_lounge_chair.usdz", "category": "meuble", "support": "floor", "defaultScale": 1},
+  {"id": "side_table_01", "name": "Table d'appoint en bois", "file": "side_table_01.usdz", "category": "meuble", "support": "floor", "defaultScale": 1},
+  {"id": "hanging_picture_frame_01", "name": "Grand cadre noir", "file": "hanging_picture_frame_01.usdz", "category": "tableau", "support": "wall", "defaultScale": 1},
+  {"id": "hanging_picture_frame_02", "name": "Cadre blanc horizontal", "file": "hanging_picture_frame_02.usdz", "category": "tableau", "support": "wall", "defaultScale": 1},
+  {"id": "hanging_picture_frame_03", "name": "Cadre ovale en bois", "file": "hanging_picture_frame_03.usdz", "category": "tableau", "support": "wall", "defaultScale": 1},
+  {"id": "fancy_picture_frame_01", "name": "Cadre doré", "file": "fancy_picture_frame_01.usdz", "category": "tableau", "support": "wall", "defaultScale": 1},
+  {"id": "desk_lamp_arm_01", "name": "Lampe d'architecte orange", "file": "desk_lamp_arm_01.usdz", "category": "lampe", "support": "furniture", "defaultScale": 1},
+  {"id": "vintage_oil_lamp", "name": "Lampe à pétrole fleurie", "file": "vintage_oil_lamp.usdz", "category": "lampe", "support": "furniture", "defaultScale": 1},
+  {"id": "potted_plant_01", "name": "Arbuste en pot", "file": "potted_plant_01.usdz", "category": "plante", "support": "floor", "defaultScale": 1},
+  {"id": "potted_plant_02", "name": "Syngonium en pot", "file": "potted_plant_02.usdz", "category": "plante", "support": "floor", "defaultScale": 1},
+  {"id": "potted_plant_04", "name": "Petite plante grasse", "file": "potted_plant_04.usdz", "category": "plante", "support": "furniture", "defaultScale": 1},
+  {"id": "marble_bust_01", "name": "Buste en marbre", "file": "marble_bust_01.usdz", "category": "sculpture", "support": "furniture", "defaultScale": 1},
+  {"id": "horse_statue_01", "name": "Cheval cabré en porcelaine", "file": "horse_statue_01.usdz", "category": "sculpture", "support": "furniture", "defaultScale": 1},
+  {"id": "carved_wooden_elephant", "name": "Éléphant en bois sculpté", "file": "carved_wooden_elephant.usdz", "category": "sculpture", "support": "furniture", "defaultScale": 2},
+  {"id": "ceramic_vase_01", "name": "Vase en céramique blanche", "file": "ceramic_vase_01.usdz", "category": "objet", "support": "furniture", "defaultScale": 1},
+  {"id": "brass_vase_01", "name": "Grand vase en laiton", "file": "brass_vase_01.usdz", "category": "objet", "support": "furniture", "defaultScale": 1},
+  {"id": "book_encyclopedia_set_01", "name": "Encyclopédie reliée", "file": "book_encyclopedia_set_01.usdz", "category": "objet", "support": "furniture", "defaultScale": 1}
+]

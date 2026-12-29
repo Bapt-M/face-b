@@ -1,0 +1,98 @@
+import CoreGraphics
+import FaceBCore
+import Foundation
+import simd
+
+/// Perspective camera with its matrices, independent from the renderer.
+struct RoomCamera: Equatable {
+    var position: SIMD3<Float>
+    var orientation: simd_quatf
+    /// Vertical, in degrees.
+    var fieldOfView: Float
+
+    init(position: SIMD3<Float>, orientation: simd_quatf, fieldOfView: Float) {
+        self.position = position
+        self.orientation = orientation
+        self.fieldOfView = fieldOfView
+    }
+
+    init(_ pose: CameraPose) {
+        position = pose.position
+        fieldOfView = pose.fieldOfView.isFinite ? min(120, max(5, pose.fieldOfView)) : 30
+        orientation = Self.look(along: pose.target - pose.position)
+    }
+
+    static func look(along direction: SIMD3<Float>) -> simd_quatf {
+        let l = length(direction)
+        guard l.isFinite, l > 1e-6 else { return simd_quatf(angle: 0, axis: [0, 1, 0]) }
+        let back = -direction / l
+        let side = cross(SIMD3<Float>(0, 1, 0), back)
+        let right = length(side) > 1e-4 ? normalize(side) : [1, 0, 0]
+        return simd_quatf(simd_float3x3(right, cross(back, right), back))
+    }
+
+    var forward: SIMD3<Float> { orientation.act([0, 0, -1]) }
+
+    func project(_ point: SIMD3<Float>, _ size: CGSize) -> CGPoint? {
+        let p = orientation.inverse.act(point - position)
+        guard p.z < -0.01, size.width > 0, size.height > 0 else { return nil }
+        let scale = Float(size.height) / 2 / tan(fieldOfView * .pi / 360)
+        return CGPoint(
+            x: size.width / 2 + CGFloat(p.x / -p.z * scale), y: size.height / 2 - CGFloat(p.y / -p.z * scale))
+    }
+
+    func ray(at point: CGPoint, _ size: CGSize) -> Ray {
+        let scale = tan(fieldOfView * .pi / 360) / Float(max(size.height, 1)) * 2
+        let d = SIMD3(Float(point.x - size.width / 2) * scale, Float(size.height / 2 - point.y) * scale, -1)
+        return Ray(origin: position, direction: orientation.act(normalize(d)))
+    }
+}
+
+/// A viewing angle and the part of the room that must stay visible, whatever the shape of the screen.
+struct Framing {
+    var yaw: Float
+    var pitch: Float
+    var fieldOfView: Float
+    var low: SIMD3<Float>
+    var high: SIMD3<Float>
+
+    /// Fractions of the screen kept free: the menu bar is at the top, the Dock usually at the bottom.
+    static let insets = (top: Float(0.07), bottom: Float(0.13), side: Float(0.03))
+
+    static func of(_ framing: CameraFraming, aspect: Float) -> Framing {
+        let isPortrait = aspect < 1
+        switch framing {
+        case .wide:
+            return isPortrait
+                ? Framing(yaw: 5, pitch: -7, fieldOfView: 36, low: [-1.40, 0, 0], high: [1.30, 1.95, 0.55])
+                : Framing(yaw: 5, pitch: -7, fieldOfView: 30, low: [-2.02, 0.02, 0.1], high: [2.26, 1.98, 0.6])
+        case .mid:
+            return Framing(
+                yaw: 4, pitch: -11, fieldOfView: 28, low: [-1.20, 0.45, 0.1], high: [1.20, 1.50, 0.5])
+        case .close:
+            return Framing(
+                yaw: 3, pitch: -19, fieldOfView: 26, low: [-0.94, 0.62, 0.1], high: [0.40, 1.22, 0.5])
+        }
+    }
+
+    /// The closest camera that shows the whole box inside the insets.
+    func camera(aspect: Float) -> RoomCamera {
+        let orientation = simd_quatf(angle: yaw * .pi / 180, axis: [0, 1, 0])
+            * simd_quatf(angle: pitch * .pi / 180, axis: [1, 0, 0])
+        let points = (0..<8).map { i in
+            orientation.inverse.act(SIMD3(
+                i & 1 == 0 ? low.x : high.x, i & 2 == 0 ? low.y : high.y, i & 4 == 0 ? low.z : high.z))
+        }
+        let tanY = tan(fieldOfView * .pi / 360), tanX = tanY * max(aspect, 0.1)
+        let (kx, kt, kb) = (
+            tanX * (1 - 2 * Self.insets.side), tanY * (1 - 2 * Self.insets.top), tanY * (1 - 2 * Self.insets.bottom))
+        // In view axes, a point is visible when x - cx <= kx * (cz - z), and so on for each side.
+        let right = points.map { $0.x + kx * $0.z }.max()!, left = points.map { $0.x - kx * $0.z }.min()!
+        let up = points.map { $0.y + kt * $0.z }.max()!, down = points.map { $0.y - kb * $0.z }.min()!
+        let z = max((right - left) / (2 * kx), (up - down) / (kt + kb))
+        let x = ((right - kx * z) + (left + kx * z)) / 2
+        let y = ((up - kt * z) + (down + kb * z)) / 2
+        return RoomCamera(
+            position: orientation.act([x, y, z]), orientation: orientation, fieldOfView: fieldOfView)
+    }
+}
