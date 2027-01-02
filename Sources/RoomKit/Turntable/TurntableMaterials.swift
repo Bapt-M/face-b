@@ -55,6 +55,8 @@ enum TurntableMaterials {
     static let rubber = solid(rgb(0.05, 0.05, 0.05), roughness: 0.85)
     static let felt = solid(rgb(0.07, 0.07, 0.07), roughness: 1)
 
+    static let paleDeck = solid(rgb(0.80, 0.765, 0.70), roughness: 0.34)
+
     static let walnut: PhysicallyBasedMaterial = {
         let maps = TurntableTextures.walnut
         var material = PhysicallyBasedMaterial()

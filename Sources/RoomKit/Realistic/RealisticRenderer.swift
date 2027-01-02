@@ -24,6 +24,7 @@ final class RealisticRenderer {
         var light = SIMD4<Float>.zero
         var spin = SIMD4<Float>(1, 0, 1, 1)
         var exposure = SIMD4<Float>(1, 0, 0, 0)
+        var lampTint = SIMD4<Float>(1, 1, 1, 0)
         var counts = SIMD4<Float>.zero
         var armWeight = SIMD4<Float>.zero
         var armRect = Uniforms.twelve

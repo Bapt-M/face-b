@@ -67,7 +67,7 @@ enum DebugHarness {
                 let words = step.split(separator: " ").map(String.init)
                 guard let verb = words.first else { continue }
                 print("> \(step.trimmingCharacters(in: .whitespaces))")
-                await perform(verb, words.count > 1 ? words[1] : "", app)
+                await perform(verb, words.dropFirst().joined(separator: " "), app)
             }
         }
     }
@@ -85,8 +85,16 @@ enum DebugHarness {
             let panels = app.zones.panelWindows.filter { $0.contentView?.accessibilityLabel() == labels[argument] }
             print("panels: \(panels.count)")
             _ = panels.first?.contentView?.accessibilityPerformPress()
+        case "decor": Decor(rawValue: argument).map { settings.use($0) }
+        case "save": app.keepDecor(settings.decor, as: argument)
+        case "restore":
+            app.savedDecors.named(argument).map(app.restore)
+            settings = app.settings
+        case "ask-save": app.shellSaveDecor()
+        case "ask-restore": app.savedDecors.named(argument).map { app.shellRestoreDecor($0.id) }
         case "framing": CameraFraming(rawValue: argument).map { settings.framing = $0 }
         case "ambience": AmbienceMode(rawValue: argument).map { settings.ambience = $0 }
+        case "tint": settings.lampFollowsCover = argument == "true"
         case "realistic": settings.isRealistic = argument == "true"
         case "transparent": settings.transparentBackground = argument == "true"
         case "lyrics": settings.showsLyrics = argument == "true"
@@ -151,6 +159,8 @@ enum DebugHarness {
             .map { "\($0[kCGImagePropertyPixelWidth] ?? 0)x\($0[kCGImagePropertyPixelHeight] ?? 0)" }
         print("track: \(state.track?.title ?? "none") | playing \(state.isPlaying) | \(Int(state.position(at: Date())))"
             + "/\(Int(state.track?.duration ?? 0)) s | artwork \(size ?? "none") | history \(app.player.history.map(\.title))")
+        print("decor: \(app.settings.decor) | saved \(app.savedDecors.map(\.name)) | shown "
+            + "\(app.savedDecors.first { $0.id == app.menu.shownDecor }?.name ?? "none")")
         for (id, scene) in app.rooms {
             print("\(type(of: scene)) screen \(id.prefix(8)): window \(app.desktop.window(for: id)?.windowNumber ?? 0) "
                 + "\(app.desktop.window(for: id)?.frame ?? .zero) visible \(app.desktop.isVisible(id)) "

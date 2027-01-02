@@ -22,6 +22,10 @@ public final class RealisticRoom: DesktopRoom {
 
     public private(set) var isLampOn = false
 
+    public var lampFollowsCover = false {
+        didSet { if lampFollowsCover != oldValue { tintLamps() } }
+    }
+
     public var framing: CameraFraming = .wide {
         didSet {
             guard framing != oldValue else { return }
@@ -60,6 +64,10 @@ public final class RealisticRoom: DesktopRoom {
     private var state = PlaybackState()
     private var night = 0.0
     private var lamp = 0.0
+    /// The emission of the bulbs in the script that computes the images.
+    private static let bulb = SIMD3<Float>(1, 0.56, 0.24)
+    private var lampColor = LampColor(own: RealisticRoom.bulb)
+    private var coverColor: SIMD3<Float>?
     private var settling = 0.0
     private var slots: [String: Slot] = [:]
     /// Position shown while the wanted one loads.
@@ -123,6 +131,11 @@ public final class RealisticRoom: DesktopRoom {
         let content: CoverSlot.Content = track?.artwork.map { .cover($0) } ?? symbol.map { .symbol($0) } ?? .blank
         slot.loader.show(content, longestSide: 1024) { [weak self] content, image in
             guard let self else { return }
+            // A cover often comes after its track: the light waits for it.
+            if name == Self.label, image != nil || state.track == nil {
+                coverColor = image.flatMap(CoverLight.color)
+                tintLamps()
+            }
             var picture = image
             if picture == nil {
                 if case .symbol(let symbol) = content {
@@ -162,6 +175,11 @@ public final class RealisticRoom: DesktopRoom {
     public func toggleLamp() {
         isLampOn.toggle()
         lightsChanged()
+    }
+
+    private func tintLamps() {
+        guard lampColor.show(lampFollowsCover ? coverColor : nil, atOnce: reduceMotion || lamp == 0) else { return }
+        setNeedsDisplay()
     }
 
     private var nightTarget: Double { ambience == .night ? 1 : 0 }
@@ -216,7 +234,8 @@ public final class RealisticRoom: DesktopRoom {
     // MARK: Time
 
     private var isFading: Bool {
-        night != nightTarget || lamp != lampTarget || frameFade < 1 || slots.values.contains { $0.fade < 1 }
+        night != nightTarget || lamp != lampTarget || lampColor.isChanging || frameFade < 1
+            || slots.values.contains { $0.fade < 1 }
     }
 
     var isAnimating: Bool {
@@ -251,6 +270,7 @@ public final class RealisticRoom: DesktopRoom {
             frameFade = step(frameFade, 1, 0.9)
             if frameFade == 1 { leaving = nil }
         }
+        lampColor.advance(by: dt)
         for slot in slots.values where slot.fade < 1 {
             slot.fade = step(slot.fade, 1, 0.8)
             if slot.fade == 1 { slot.before = nil }
@@ -308,6 +328,8 @@ public final class RealisticRoom: DesktopRoom {
     /// One value per framing, in stops.
     private func exposure(_ framing: CameraFraming) -> Float {
         let (day, dark): (Double, Double) = switch framing {
+        case _ where layout.decor == .desk: (-0.35, -0.45)
+        case .near: (-0.35, 0.3)
         case .wide: (0.1, 0.75)
         case .mid: (-0.1, 0.55)
         case .close: (-0.35, 0.3)
@@ -329,6 +351,7 @@ public final class RealisticRoom: DesktopRoom {
         let view = frame.view
         let rect = view.labelRect.map(Float.init)
         u.labelRect = SIMD4(rect[0], rect[1], rect[2], rect[3])
+        u.lampTint = SIMD4(lampColor.value / Self.bulb, 0)
         u.exposure = SIMD4(exposure(frame.framing), 1.6 / 255, 0, 0)
 
         let weights: [Light: Double] = [
@@ -420,6 +443,7 @@ public final class RealisticRoom: DesktopRoom {
     public func snapshot(size: CGSize) async -> CGImage? {
         await waitUntilLoaded()
         (night, lamp, frameFade, leaving) = (nightTarget, lampTarget, 1, nil)
+        lampColor.finish()
         for slot in slots.values { (slot.fade, slot.before) = (1, nil) }
         for (arm, _) in arms { for light in lights { await frame.load(arm, light) } }
         let (width, height) = (Int(size.width), Int(size.height))

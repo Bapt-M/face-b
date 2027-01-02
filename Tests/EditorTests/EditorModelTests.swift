@@ -61,7 +61,7 @@ struct EditorModelTests {
         let bust = PlacedObject(assetID: "marble_bust_01", position: [0, 0.68, 0.3], support: .furniture)
         try LayoutStore(directory: folder.url).save(RoomLayout(objects: [bust]))
         let model = await editor(folder)
-        #expect(RoomAssets.protectedIDs.isSubset(of: Set(model.layout.objects.map(\.assetID))))
+        #expect(RoomAssets.protectedIDs(in: .salon).isSubset(of: Set(model.layout.objects.map(\.assetID))))
         #expect(model.object(bust.id) == bust)
     }
 
@@ -113,7 +113,7 @@ struct EditorModelTests {
     @Test func protectedObjectsAreNeverRemovedNorDuplicated() async throws {
         let model = await editor(Folder())
         let start = model.layout
-        for object in start.objects where RoomAssets.protectedIDs.contains(object.assetID) {
+        for object in start.objects where RoomAssets.protectedIDs(in: .salon).contains(object.assetID) {
             #expect(!model.canRemove(object.id))
             model.remove(object.id)
             model.selection = object.id
@@ -121,7 +121,7 @@ struct EditorModelTests {
             await model.add(object.assetID)
         }
         #expect(model.layout == start)
-        #expect(model.shelves.flatMap(\.items).allSatisfy { !RoomAssets.protectedIDs.contains($0.id) })
+        #expect(model.shelves.flatMap(\.items).allSatisfy { !RoomAssets.protectedIDs(in: .salon).contains($0.id) })
         let turntable = try object(RoomAssets.turntableID, model)
         model.move(turntable.id, to: turntable.position + [0.05, 0, 0])
         #expect(try object(RoomAssets.turntableID, model).position.x > turntable.position.x)

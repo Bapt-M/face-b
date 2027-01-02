@@ -14,7 +14,9 @@ final class AppController: NSObject, DesktopShellDelegate {
 
     let player: any NowPlayingProviding
     private let settingsStore = SettingsStore()
-    private let layoutStore = LayoutStore()
+    private var layoutStore: LayoutStore
+    private let savedStore = SavedDecorStore()
+    private(set) var savedDecors: [SavedDecor]
     private(set) var settings: AppSettings
     private(set) var hosts: [String: RoomHost] = [:]
     var rooms: [String: any DesktopRoom] { hosts.mapValues(\.room) }
@@ -44,7 +46,9 @@ final class AppController: NSObject, DesktopShellDelegate {
     init(player: any NowPlayingProviding) {
         self.player = player
         settings = settingsStore.load()
+        layoutStore = LayoutStore(decor: settings.decor)
         layout = layoutStore.load()
+        savedDecors = savedStore.load()
         ambience = settings.ambience.resolved(at: Date(), calendar: .current)
         model = SettingsModel(settings: settings)
         settingsWindow = SettingsWindowController(model: model)
@@ -59,6 +63,7 @@ final class AppController: NSObject, DesktopShellDelegate {
     }
 
     func start() {
+        savedDecorsChanged()
         push()
         desktop.onVisibilityChange = { [weak self] id, isVisible in
             Self.log.notice("Screen \(id, privacy: .public) visible: \(isVisible)")
@@ -111,9 +116,7 @@ final class AppController: NSObject, DesktopShellDelegate {
     }
 
     /// The images of the layout, when they include the framing.
-    private var readyPack: RealisticPack? {
-        baker.pack(for: layout).flatMap { $0.shows(settings.framing) ? $0 : nil }
-    }
+    private var readyPack: RealisticPack? { baker.pack(for: layout, settings.framing) }
 
     private func makeRoom(for screenID: String) -> any DesktopRoom {
         let room: any DesktopRoom
@@ -126,6 +129,7 @@ final class AppController: NSObject, DesktopShellDelegate {
         }
         room.framing = settings.framing
         room.ambience = ambience
+        room.lampFollowsCover = settings.lampFollowsCover
         matchLamp(room)
         apply(to: room)
         return room
@@ -136,12 +140,25 @@ final class AppController: NSObject, DesktopShellDelegate {
         for (id, host) in hosts {
             let (shown, wanted) = ((host.room as? RealisticRoom)?.pack, pack(on: id))
             guard shown.map({ !$0.hasSameImages(as: wanted) }) ?? (wanted != nil) else { continue }
-            let wasPaused = host.room.isPaused
-            host.room.isPaused = true
-            host.room = makeRoom(for: id)
-            host.room.isPaused = wasPaused
-            refreshZonesWhenLoaded(host.room)
+            rebuild(host, on: id)
         }
+    }
+
+    private func rebuild(_ host: RoomHost, on id: String) {
+        let wasPaused = host.room.isPaused
+        host.room.isPaused = true
+        host.room = makeRoom(for: id)
+        host.room.isPaused = wasPaused
+        refreshZonesWhenLoaded(host.room)
+    }
+
+    private func changeDecor() {
+        // Closing saves the arrangement of the decor being left.
+        editor.window?.close()
+        layoutStore = LayoutStore(decor: settings.decor)
+        layout = layoutStore.load()
+        markShownDecor()
+        for (id, host) in hosts { rebuild(host, on: id) }
     }
 
     private func imagesChanged() {
@@ -184,7 +201,9 @@ final class AppController: NSObject, DesktopShellDelegate {
     }
 
     private func layoutChanged(_ layout: RoomLayout, _ catalog: [AssetDescriptor]) {
+        guard layout.decor == settings.decor else { return }
         self.layout = layout
+        markShownDecor()
         updateKinds()
         showRealisticStatus()
         for case let room as RealisticRoom in hosts.values.map(\.room) { room.layout = layout }
@@ -193,6 +212,96 @@ final class AppController: NSObject, DesktopShellDelegate {
             scene.layout = layout
             refreshZonesWhenLoaded(scene)
         }
+    }
+
+    // MARK: Saved decors
+
+    func shellSaveDecor() {
+        saveDecor(settings.decor)
+    }
+
+    func shellRestoreDecor(_ id: UUID) {
+        guard let saved = savedDecors.first(where: { $0.id == id }) else { return }
+        let decor = saved.layout.decor
+        // Closing saves the last changes, which must not come after the decor put back.
+        editor.window?.close()
+        let current = arrangement(of: decor)
+        let isSafe = current == RoomScene.resolved(RoomLayout(decor: decor)) || savedDecors.contains { $0.layout == current }
+        if !isSafe {
+            switch SavedDecorPrompts.unsaved(decor, before: saved.name) {
+            case .save: guard saveDecor(decor) else { return }
+            case .replace: break
+            case .cancel: return
+            }
+        }
+        restore(saved)
+    }
+
+    func shellDeleteDecor(_ id: UUID) {
+        guard let saved = savedDecors.first(where: { $0.id == id }),
+            SavedDecorPrompts.confirmDeletion(of: saved.name) else { return }
+        update(savedDecors.filter { $0.id != id })
+    }
+
+    @discardableResult
+    private func saveDecor(_ decor: Decor) -> Bool {
+        let suggestion = decor == .salon ? "Mon salon" : "Mon bureau"
+        guard let name = SavedDecorPrompts.name(
+            suggestion: savedDecors.named(suggestion) == nil ? suggestion : "", among: savedDecors) else { return false }
+        return keepDecor(decor, as: name)
+    }
+
+    /// Saves without asking anything.
+    @discardableResult
+    func keepDecor(_ decor: Decor, as name: String) -> Bool {
+        let view = decor == settings.decor ? settings.view : settings.otherViews[decor]
+        var decors = savedDecors
+        decors.keep(SavedDecor(
+            name: name, layout: arrangement(of: decor),
+            view: view ?? DecorView(framing: decor.defaultFraming, lampFollowsCover: decor.lampFollowsCover)))
+        return update(decors)
+    }
+
+    func restore(_ saved: SavedDecor) {
+        editor.window?.close()
+        do {
+            try LayoutStore(decor: saved.layout.decor).save(saved.layout)
+        } catch {
+            return SavedDecorPrompts.show(error)
+        }
+        var new = settings
+        new.use(saved.layout.decor)
+        new.view = saved.view
+        apply(new, reload: true)
+    }
+
+    private func arrangement(of decor: Decor) -> RoomLayout {
+        RoomScene.resolved(decor == settings.decor ? layout : LayoutStore(decor: decor).load())
+    }
+
+    @discardableResult
+    private func update(_ decors: [SavedDecor]) -> Bool {
+        do {
+            try savedStore.save(decors)
+        } catch {
+            SavedDecorPrompts.show(error)
+            return false
+        }
+        savedDecors = decors
+        savedDecorsChanged()
+        return true
+    }
+
+    private func savedDecorsChanged() {
+        baker.kept = savedDecors.map(\.layout)
+        menu.savedDecors = savedDecors
+        markShownDecor()
+    }
+
+    private func markShownDecor() {
+        let current = arrangement(of: settings.decor)
+        let shown = savedDecors.first { $0.layout == current }?.id
+        if menu.shownDecor != shown { menu.shownDecor = shown }
     }
 
     // MARK: Click zones
@@ -347,6 +456,7 @@ final class AppController: NSObject, DesktopShellDelegate {
         showRealisticStatus()
         for room in hosts.values.map(\.room) {
             room.framing = settings.framing
+            room.lampFollowsCover = settings.lampFollowsCover
             (room as? RoomScene)?.transparentBackground = settings.transparentBackground
         }
         desktop.enabledDisplayIDs = settings.enabledDisplayIDs
@@ -357,8 +467,11 @@ final class AppController: NSObject, DesktopShellDelegate {
 
     func shellSend(_ command: PlayerCommand) { player.send(command) }
 
-    func shellUpdate(_ new: AppSettings) {
+    func shellUpdate(_ new: AppSettings) { apply(new, reload: new.decor != settings.decor) }
+
+    private func apply(_ new: AppSettings, reload: Bool) {
         settings = new
+        if reload { changeDecor() }
         do {
             try settingsStore.save(new)
         } catch {

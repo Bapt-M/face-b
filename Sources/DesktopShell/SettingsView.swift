@@ -15,9 +15,15 @@ public struct SettingsView: View {
                 Picker("Ambiance", selection: binding(\.ambience)) {
                     ForEach(AmbienceMode.allCases, id: \.self) { Text($0.label).tag($0) }
                 }
+                Picker("Décor", selection: Binding(
+                    get: { model.settings.decor }, set: { decor in model.update { $0.use(decor) } })
+                ) {
+                    ForEach(Decor.allCases, id: \.self) { Text($0.label).tag($0) }
+                }
                 Picker("Cadrage", selection: binding(\.framing)) {
                     ForEach(CameraFraming.allCases, id: \.self) { Text($0.label).tag($0) }
                 }
+                Toggle("Lampe aux couleurs de la pochette", isOn: binding(\.lampFollowsCover))
                 Toggle("Fond transparent", isOn: binding(\.transparentBackground))
                 Toggle("Rendu réaliste", isOn: binding(\.isRealistic))
                 if model.settings.isRealistic { realistic }

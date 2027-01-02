@@ -54,6 +54,10 @@ public final class RoomScene: DesktopRoom {
 
     public private(set) var isLampOn = false
 
+    public var lampFollowsCover = false {
+        didSet { if lampFollowsCover != oldValue { tintLamps() } }
+    }
+
     public var framing: CameraFraming = .wide {
         didSet {
             guard framing != oldValue else { return }
@@ -93,10 +97,12 @@ public final class RoomScene: DesktopRoom {
     static let ambienceDuration = 2.0
     static let cameraDuration = 1.2
 
-    let turntable = TurntableEntity()
+    let turntable: TurntableEntity
     let camera = PerspectiveCamera()
     private(set) var objects: [UUID: RoomObject] = [:]
-    private let shell = RoomShell()
+    private let shell: RoomShell
+    /// A room keeps the decor it was created with.
+    private let decor: Decor
     private let lighting = RoomLighting()
     private var storedLayout = RoomLayout()
     private var descriptors: [String: AssetDescriptor] = [:]
@@ -112,6 +118,8 @@ public final class RoomScene: DesktopRoom {
 
     private var ambienceProgress = 0.0
     private var lampProgress = 0.0
+    private var lampColor = LampColor(own: LampLight.ownColor)
+    private var coverColor: SIMD3<Float>?
     private var cameraMove: (from: RoomCamera, progress: Double)?
     /// The turntable keeps moving for a while after the music stops.
     private var settling = 0.0
@@ -128,6 +136,9 @@ public final class RoomScene: DesktopRoom {
 
     public init(catalog: [AssetDescriptor], layout: RoomLayout) {
         self.catalog = catalog
+        decor = layout.decor
+        turntable = TurntableEntity(paleDeck: layout.decor == .desk)
+        shell = RoomShell(layout.decor)
         descriptors = Self.index(catalog)
         root.name = "room"
         camera.camera.near = 0.05
@@ -188,16 +199,20 @@ public final class RoomScene: DesktopRoom {
             }
         }
         func sleeves(_ id: String) -> [SleeveEntity] {
-            (objects.values.first { $0.placed.assetID == id }?.content as? SleeveStand)?.sleeves ?? []
+            let content = objects.values.first { $0.placed.assetID == id }?.content
+            return (content as? SleeveStand)?.sleeves ?? (content as? SleevePile)?.sleeves ?? []
         }
+        let pile = sleeves(RoomAssets.pileID)
         show(currentSlot, content(state.track, otherwise: "music.note"), 1024, sleeves(RoomAssets.currentSleeveID).first)
         show(previousSlot, content(history.first, otherwise: "backward.fill"), 512,
              sleeves(RoomAssets.previousSleeveID).first)
-        show(nextSlot, content(upcoming.first, otherwise: "forward.fill"), 512, sleeves(RoomAssets.nextSleeveID).first)
+        show(nextSlot, content(upcoming.first, otherwise: "forward.fill"), 512,
+             pile.first ?? sleeves(RoomAssets.nextSleeveID).first)
 
         // The first one already has its own sleeve.
         let older = upcoming.isEmpty ? history.dropFirst() : upcoming.dropFirst()
-        let recent = sleeves(RoomAssets.recentStackID), shown = older.isEmpty ? 3 : older.count
+        let recent = pile.isEmpty ? sleeves(RoomAssets.recentStackID) : Array(pile.dropFirst())
+        let shown = !pile.isEmpty ? recent.count : older.isEmpty ? 3 : older.count
         for (i, sleeve) in recent.enumerated() {
             sleeve.isEnabled = i < shown
             guard i < shown else { continue }
@@ -205,8 +220,14 @@ public final class RoomScene: DesktopRoom {
         }
 
         turntableSlot.show(state.track?.artwork.map { .cover($0) } ?? .blank, longestSide: 512) { [weak self] _, image in
-            self?.turntable.setArtwork(image)
-            self?.setNeedsDisplay()
+            guard let self else { return }
+            turntable.setArtwork(image)
+            // A cover often comes after its track: the light waits for it.
+            if image != nil || state.track == nil {
+                coverColor = image.flatMap(CoverLight.color)
+                tintLamps()
+            }
+            setNeedsDisplay()
         }
     }
 
@@ -278,7 +299,8 @@ public final class RoomScene: DesktopRoom {
             let content: Entity = switch id {
             case RoomAssets.turntableID: turntable
             case RoomAssets.recentStackID: SleeveStand(sleeves: recentSlots.count)
-            default: SleeveStand(sleeves: 1)
+            case RoomAssets.pileID: SleevePile()
+            default: SleeveStand(sleeves: 1, wide: decor == .desk)
             }
             object.show(content, shape: RoomShape(ModelGeometry(content)))
             slotsOf(id).forEach { $0.reset() }
@@ -309,6 +331,7 @@ public final class RoomScene: DesktopRoom {
         case RoomAssets.previousSleeveID: [previousSlot]
         case RoomAssets.nextSleeveID: [nextSlot]
         case RoomAssets.recentStackID: recentSlots
+        case RoomAssets.pileID: [nextSlot] + recentSlots
         default: []
         }
     }
@@ -319,6 +342,7 @@ public final class RoomScene: DesktopRoom {
         if let content = object.content {
             let isArm = object.placed.assetID == "desk_lamp_arm_01"
             if let lamp = LampLight(in: content, direction: isArm ? [0.52, -0.85, 0] : nil) {
+                lamp.color = lampColor.value
                 lamp.level = Float(lampProgress)
                 content.addChild(lamp)
                 object.lamp = lamp
@@ -450,6 +474,12 @@ public final class RoomScene: DesktopRoom {
         setNeedsDisplay()
     }
 
+    private func tintLamps() {
+        guard lampColor.show(lampFollowsCover ? coverColor : nil, atOnce: reduceMotion || lampProgress == 0) else { return }
+        showLight()
+        setNeedsDisplay()
+    }
+
     // MARK: Time
 
     enum Activity {
@@ -478,7 +508,7 @@ public final class RoomScene: DesktopRoom {
     }
 
     private var isFading: Bool {
-        ambienceProgress != ambienceTarget || lampProgress != lampTarget
+        ambienceProgress != ambienceTarget || lampProgress != lampTarget || lampColor.isChanging
     }
     private var ambienceTarget: Double { ambience == .night ? 1 : 0 }
     private var lampTarget: Double { isLampOn ? 1 : 0 }
@@ -499,6 +529,7 @@ public final class RoomScene: DesktopRoom {
             // A switched lamp warms up quickly; with the ambience it follows the light of the room.
             let isChangingAmbience = ambienceProgress != ambienceTarget
             lampProgress = Self.step(lampProgress, lampTarget, dt / (isChangingAmbience ? Self.ambienceDuration : 0.35))
+            lampColor.advance(by: dt)
             showLight()
         }
         if !reduceMotion, ambienceProgress < 1 { lighting.sway(by: Float(min(dt, 0.2))) }
@@ -515,13 +546,17 @@ public final class RoomScene: DesktopRoom {
     private func showLight() {
         func smooth(_ t: Double) -> Float { Float(t * t * (3 - 2 * t)) }
         lighting.night = smooth(ambienceProgress)
-        for object in objects.values { object.lamp?.level = smooth(lampProgress) }
+        for object in objects.values {
+            object.lamp?.color = lampColor.value
+            object.lamp?.level = smooth(lampProgress)
+        }
     }
 
     /// Ends every transition at once.
     func finishTransitions() {
         ambienceProgress = ambienceTarget
         lampProgress = lampTarget
+        lampColor.finish()
         cameraMove = nil
         showLight()
     }
@@ -542,7 +577,7 @@ public final class RoomScene: DesktopRoom {
 
     func roomCamera(aspect: Float) -> RoomCamera {
         if let pose = storedLayout.customCamera { return RoomCamera(pose) }
-        return Framing.of(framing, aspect: aspect).camera(aspect: aspect)
+        return Framing.of(framing, in: decor, aspect: aspect).camera(aspect: aspect)
     }
 
     func poseCamera(aspect: Float) {

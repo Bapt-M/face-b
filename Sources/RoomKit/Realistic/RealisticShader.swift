@@ -15,6 +15,7 @@ enum RealisticShader {
         float4 light;       // day, night, lamp
         float4 spin;        // cos, sin, label fade, opacity
         float4 exposure;    // factor, grain, unused, unused
+        float4 lampTint;
         float4 counts;      // quads, arms, unused, unused
         float4 armWeight;
         float4 armRect[12]; // [arm * 3 + light]
@@ -101,7 +102,8 @@ enum RealisticShader {
                 c += u.armWeight[a] * delta[i].sample(pixel, p - u.armRect[i].xy).rgb;
                 if (onLabel) g += u.armWeight[a] * label[i].sample(pixel, p - u.labelRect.xy).rgb;
             }
-            total += u.light[l] * (max(c, 0) + g * printed);
+            float3 lit = max(c, 0) + g * printed;
+            total += u.light[l] * (l == 2 ? lit * u.lampTint.rgb : lit);
         }
 
         total *= u.exposure.x;

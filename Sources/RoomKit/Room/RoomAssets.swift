@@ -12,15 +12,23 @@ public enum RoomAssets {
     public static let previousSleeveID = "faceb.sleeve.previous"
     public static let nextSleeveID = "faceb.sleeve.next"
     public static let recentStackID = "faceb.sleeves.recent"
+    /// The next track on top of the following ones, lying on the desk.
+    public static let pileID = "faceb.sleeves.pile"
     public static let cabinetID = "modern_wooden_cabinet"
+    public static let deskID = "walnut_desk"
 
     /// Not in the catalog: never offer them in a list of objects to add.
     public static let reservedIDs: Set<String> = [
-        turntableID, currentSleeveID, previousSleeveID, nextSleeveID, recentStackID,
+        turntableID, currentSleeveID, previousSleeveID, nextSleeveID, recentStackID, pileID,
     ]
 
     /// An editor may move these objects but must not delete or duplicate them.
-    public static let protectedIDs: Set<String> = reservedIDs.union([cabinetID])
+    public static func protectedIDs(in decor: Decor) -> Set<String> {
+        switch decor {
+        case .salon: reservedIDs.subtracting([pileID]).union([cabinetID])
+        case .desk: [turntableID, currentSleeveID, pileID, deskID]
+        }
+    }
 
     public static func bundledCatalog() -> [AssetDescriptor] {
         let url = RoomKitResources.directory.appendingPathComponent("catalog.json")
@@ -53,7 +61,29 @@ extension RoomScene {
     ///
     /// `LayoutStore.load()` returns a layout without objects when nothing has been saved. `RoomScene` shows such a
     /// layout literally, as an empty room, so callers must replace it first with `RoomScene.resolved(_:)`.
-    public static func defaultLayout() -> RoomLayout {
+    public static func defaultLayout(_ decor: Decor = .salon) -> RoomLayout {
+        switch decor {
+        case .salon: salon
+        case .desk: desk
+        }
+    }
+
+    /// `scripts/realistic/desk.json` holds the same objects in the same order.
+    private static var desk: RoomLayout {
+        let top: Float = 0.74
+        return RoomLayout(decor: .desk, objects: [
+            object(21, RoomAssets.deskID, [0, 0, 0], .floor),
+            object(22, RoomAssets.turntableID, [0.01, top, 0.36], .furniture),
+            object(23, RoomAssets.currentSleeveID, [-0.42, top, 0.45], turn: 8, .furniture),
+            object(24, RoomAssets.pileID, [0.445, top, 0.44], .furniture),
+            object(25, "glass_lamp", [0.545, top, 0.19], .furniture),
+            // Out of the closest view, where it only lights the cover.
+            object(26, "glass_lamp", [-0.90, top, 0.15], turn: 130, .furniture),
+            object(27, "backlit_frame", [0.17, 1.05, 0], .wall),
+        ])
+    }
+
+    private static var salon: RoomLayout {
         // The lamp is a clamp: its jaw is 0.089 m above its origin and grips the left edge of the cabinet.
         let top: Float = 0.68, edge: Float = -1.2206
         return RoomLayout(objects: [
@@ -76,7 +106,7 @@ extension RoomScene {
     public static func resolved(_ layout: RoomLayout) -> RoomLayout {
         guard layout.objects.isEmpty else { return layout }
         var result = layout
-        result.objects = defaultLayout().objects
+        result.objects = defaultLayout(layout.decor).objects
         result.sharePhoto()
         return result
     }

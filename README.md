@@ -22,7 +22,7 @@ viennent après sont rangés sur le meuble.
 
 Les pochettes des images de cette page sont inventées.
 
-## Jour et nuit, quatre cadrages
+## Le salon : jour et nuit, quatre cadrages
 
 | | Jour | Nuit |
 | :---: | :---: | :---: |
@@ -34,7 +34,22 @@ Les pochettes des images de cette page sont inventées.
 Le cadrage télévision est la vue depuis un canapé : bien en face, à 3,50 m du meuble et 1,30 m de haut, avec le bord avant
 du meuble sur le bas de l'écran.
 
-En mode automatique, le jour va de 8 h à 19 h.
+## Le bureau : la lampe prend la couleur de la pochette
+
+| | |
+| :---: | :---: |
+| <img src="docs/screenshots/desk-day.jpg" alt="Le bureau, de jour" width="400"> | <img src="docs/screenshots/desk-night.jpg" alt="Le bureau, de nuit, lampe orange" width="400"> |
+| <img src="docs/screenshots/desk-night-teal.jpg" alt="Le bureau, de nuit, lampe turquoise" width="400"> | <img src="docs/screenshots/desk-night-violet.jpg" alt="Le bureau, de nuit, lampe violette" width="400"> |
+
+Un deuxième décor, à choisir dans le menu « Décor » : un bureau en noyer vu de tout près, avec la pochette en cours sur
+son support et les prochains morceaux posés à côté de la platine. La nuit, la lampe prend la couleur dominante de la
+pochette. Avec une pochette grise ou en noir et blanc, elle garde sa lumière orangée. Cette option existe aussi pour le
+salon, où elle est désactivée au départ.
+
+Chaque décor garde ses objets, son cadrage et ses réglages. Dans les deux, le mode automatique fixe le jour de 8 h à 19 h.
+
+Pour garder plusieurs aménagements, choisissez « Décor → Enregistrer le décor actuel… » et donnez-lui un nom. Il s'ajoute
+au menu, et un clic le remet en place avec ses objets, ses images, son cadrage et la place des paroles.
 
 ## Ce que fait l'application
 
@@ -45,6 +60,7 @@ En mode automatique, le jour va de 8 h à 19 h.
   désactivent dans les réglages. Une zone peut recouvrir une icône du bureau placée en dessous.
 - **Les paroles s'affichent sur le mur**, si vous les activez, et suivent le morceau. On les place où l'on veut,
   avec une position par cadrage.
+- **Deux décors**, un salon et un bureau, et cinq cadrages. Vos aménagements s'enregistrent sous un nom.
 - **La pièce se change.** On déplace, ajoute ou retire des objets, et chaque cadre reçoit sa propre image.
 - **Deux rendus.** Un rendu réaliste, ou une 3D simple calculée en direct, avec un fond transparent possible
   pour garder son fond d'écran.
@@ -66,7 +82,7 @@ scripts/build-app.sh
 open "build/Face B.app"
 ```
 
-Le dépôt pèse environ 200 Mo : il contient les modèles 3D et les images du rendu réaliste.
+Le dépôt pèse environ 280 Mo : il contient les modèles 3D et les images du rendu réaliste.
 
 <details>
 <summary>Ouvrir une copie compilée sur un autre Mac</summary>
@@ -133,11 +149,12 @@ remplacée par la grande pochette quand le morceau est trouvé dans la file d'at
 
 La lumière de la pièce est calculée à l'avance avec Blender. L'application ne dessine en direct que ce qui
 bouge : le bras, l'étiquette du disque, les pochettes, les images des cadres et l'éclairage. Les images
-fournies correspondent au décor d'origine.
+fournies correspondent aux décors d'origine : quatre cadrages pour le salon, « Au plus près » pour le bureau.
 
 Un décor aménagé s'affiche d'abord en 3D simple. Si [Blender](https://www.blender.org) est installé, le bouton
 « Calculer » des réglages refait les images pour ce décor, sur votre Mac et en arrière-plan. Comptez de 10 à
-40 minutes selon le Mac et environ 300 Mo de disque. Seul le dernier décor calculé est gardé.
+40 minutes selon le Mac et environ 300 Mo de disque. Les images des décors enregistrés
+sont gardées. Pour les autres, seul le dernier calcul reste.
 Changer l'image d'un cadre ne demande pas de nouveau calcul. Si un cadrage manque à un décor déjà calculé, il
 s'affiche en 3D simple, et « Calculer » n'ajoute que ses images.
 
@@ -221,9 +238,9 @@ Deezer, Spotify ou Apple.
 
 ## English
 
-Face B is an open source (MIT) macOS app that shows a near-photorealistic living room with a working turntable
-on your desktop, behind the icons. It follows Deezer by default. Spotify and Apple Music can be switched on but
-have not been tested yet; web browsers are never followed. Synced lyrics from LRCLIB can be shown on the wall
-(off by default). It needs macOS 15 or later and builds with the
-Command Line Tools only (see [Installer](#installer)). It is not notarised and relies on a private macOS
-interface, so a system update may break it. The interface is in French.
+Face B is an open source (MIT) macOS app that shows a near-photorealistic living room or desk with a working
+turntable on your desktop, behind the icons. The desk lamp can take the main colour of the album cover. It
+follows Deezer by default. Spotify and Apple Music can be switched on but have not been tested yet; web browsers
+are never followed. Synced lyrics from LRCLIB can be shown on the wall (off by default). It needs macOS 15 or
+later and builds with the Command Line Tools only (see [Installer](#installer)). It is not notarised and relies
+on a private macOS interface, so a system update may break it. The interface is in French.

@@ -57,11 +57,14 @@ struct Framing {
     var high: SIMD3<Float>
     /// Fixed place of the viewer, straight in front of the box: its front lower edge lies on the bottom of the screen.
     var viewpoint: SIMD3<Float>?
+    /// Camera for a 16:10 screen, used instead of the box.
+    var pose: CameraPose?
 
     /// Fractions of the screen kept free: the menu bar is at the top, the Dock usually at the bottom.
     static let insets = (top: Float(0.07), bottom: Float(0.13), side: Float(0.03))
 
-    static func of(_ framing: CameraFraming, aspect: Float) -> Framing {
+    static func of(_ framing: CameraFraming, in decor: Decor = .salon, aspect: Float) -> Framing {
+        if decor == .desk { return desk(framing, aspect: aspect) }
         let isPortrait = aspect < 1
         switch framing {
         case .wide:
@@ -74,6 +77,8 @@ struct Framing {
         case .close:
             return Framing(
                 yaw: 3, pitch: -19, fieldOfView: 26, low: [-0.94, 0.62, 0.1], high: [0.40, 1.22, 0.5])
+        case .near:
+            return near(CameraPose(position: [-0.45, 1.47, 1.636], target: [-0.45, 0.70, 0], fieldOfView: 28.5))
         case .television:
             // Seen from a sofa, 3.5 m in front of the sideboard and 1.3 m high. Its doors stay hidden below the screen.
             return Framing(
@@ -82,8 +87,38 @@ struct Framing {
         }
     }
 
+    private static func desk(_ framing: CameraFraming, aspect: Float) -> Framing {
+        switch framing {
+        case .wide:
+            aspect < 1
+                ? Framing(yaw: 5, pitch: -9, fieldOfView: 36, low: [-0.85, 0, 0], high: [0.85, 1.75, 0.95])
+                : Framing(yaw: 5, pitch: -9, fieldOfView: 30, low: [-1.25, 0.02, 0.1], high: [1.25, 1.75, 0.95])
+        case .mid:
+            Framing(yaw: 4, pitch: -13, fieldOfView: 28, low: [-0.95, 0.60, 0.1], high: [0.95, 1.50, 0.6])
+        case .close:
+            Framing(yaw: 3, pitch: -19, fieldOfView: 26, low: [-0.64, 0.72, 0.1], high: [0.70, 1.14, 0.6])
+        case .near:
+            near(CameraPose(position: [0, 1.53, 1.956], target: [0, 0.76, 0], fieldOfView: 28.5))
+        case .television:
+            Framing(
+                yaw: 0, pitch: 0, fieldOfView: 26, low: [-1.2, 0.74, 0.04], high: [1.2, 1.1, 0.95],
+                viewpoint: [0, 1.36, 4.45])
+        }
+    }
+
+    private static func near(_ pose: CameraPose) -> Framing {
+        Framing(yaw: 0, pitch: 0, fieldOfView: pose.fieldOfView, low: .zero, high: .zero, pose: pose)
+    }
+
     /// The closest camera that shows the whole box inside the insets.
     func camera(aspect: Float) -> RoomCamera {
+        if let pose {
+            // Wider screens lose a strip above and below, narrow ones see more of both.
+            var camera = RoomCamera(pose)
+            let zoom = aspect > 1.6 ? 1.6 / aspect : max(1, 1.3 / max(aspect, 0.1))
+            camera.fieldOfView = atan(tan(pose.fieldOfView * .pi / 360) * zoom) * 360 / .pi
+            return camera
+        }
         if let viewpoint { return camera(from: viewpoint, aspect: aspect) }
         let orientation = simd_quatf(angle: yaw * .pi / 180, axis: [0, 1, 0])
             * simd_quatf(angle: pitch * .pi / 180, axis: [1, 0, 0])

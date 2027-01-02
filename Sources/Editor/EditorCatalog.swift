@@ -33,6 +33,7 @@ public enum EditorCatalog {
         RoomAssets.previousSleeveID: "Pochette précédente",
         RoomAssets.nextSleeveID: "Pochette suivante",
         RoomAssets.recentStackID: "Pochettes récentes",
+        RoomAssets.pileID: "Pile de pochettes",
     ]
 
     static func title(of support: Support) -> String {

@@ -48,7 +48,17 @@ extension CameraFraming {
         case .wide: "Large"
         case .mid: "Moyen"
         case .close: "Proche"
+        case .near: "Au plus près"
         case .television: "Télévision"
+        }
+    }
+}
+
+extension Decor {
+    public var label: String {
+        switch self {
+        case .salon: "Salon"
+        case .desk: "Bureau"
         }
     }
 }

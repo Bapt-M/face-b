@@ -77,11 +77,13 @@ public struct LyricsPlace: Sendable, Codable, Equatable {
     }
 
     /// A free part of the wall in the default room.
-    public static func standard(_ framing: CameraFraming) -> LyricsPlace {
-        switch framing {
+    public static func standard(_ framing: CameraFraming, in decor: Decor = .salon) -> LyricsPlace {
+        if decor == .desk { return framing == .wide ? LyricsPlace(x: 0.27, y: 0.3) : LyricsPlace(x: 0.25, y: 0.19) }
+        return switch framing {
         case .wide: LyricsPlace(x: 0.29, y: 0.16)
         case .mid: LyricsPlace(x: 0.87, y: 0.17)
         case .close: LyricsPlace(x: 0.54, y: 0.17)
+        case .near: LyricsPlace(x: 0.27, y: 0.17)
         case .television: LyricsPlace(x: 0.26, y: 0.24)
         }
     }

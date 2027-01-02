@@ -59,11 +59,12 @@ public final class EditorModel {
         library = ImportLibrary(directory: directory)
         catalog = EditorCatalog.descriptors(directory: directory)
         var loaded = RoomScene.resolved(store.load())
-        // The turntable, the sleeves and the cabinet are always there.
+        // The turntable, the sleeves and the furniture under them are always there.
+        let protected = RoomAssets.protectedIDs(in: loaded.decor)
         let present = Set(loaded.objects.map(\.assetID))
         let ids = Set(loaded.objects.map(\.id))
-        loaded.objects += RoomScene.defaultLayout().objects.filter {
-            RoomAssets.protectedIDs.contains($0.assetID) && !present.contains($0.assetID) && !ids.contains($0.id)
+        loaded.objects += RoomScene.defaultLayout(loaded.decor).objects.filter {
+            protected.contains($0.assetID) && !present.contains($0.assetID) && !ids.contains($0.id)
         }
         layout = loaded
         scene.catalog = catalog
@@ -95,8 +96,10 @@ public final class EditorModel {
         EditorCatalog.builtInNames[object.assetID] ?? descriptor(object.assetID)?.name ?? "Objet inconnu"
     }
 
+    private var protectedIDs: Set<String> { RoomAssets.protectedIDs(in: layout.decor) }
+
     public func canRemove(_ id: UUID) -> Bool {
-        object(id).map { !RoomAssets.protectedIDs.contains($0.assetID) } ?? false
+        object(id).map { !protectedIDs.contains($0.assetID) } ?? false
     }
 
     /// True when the model of an object is no longer on disk.
@@ -108,7 +111,7 @@ public final class EditorModel {
 
     /// Objects offered for adding, by category. The protected ones exist once.
     var shelves: [(category: String, items: [AssetDescriptor])] {
-        let items = catalog.filter { !RoomAssets.protectedIDs.contains($0.id) }
+        let items = catalog.filter { !protectedIDs.contains($0.id) }
         let others = items.map(\.category).filter { !EditorCatalog.categories.contains($0) }
         return (EditorCatalog.categories + Set(others).sorted()).compactMap { category in
             let found = items.filter { $0.category == category }
@@ -119,7 +122,7 @@ public final class EditorModel {
     // MARK: Adding and removing
 
     public func add(_ assetID: String) async {
-        guard !RoomAssets.protectedIDs.contains(assetID), let descriptor = descriptor(assetID) else { return }
+        guard !protectedIDs.contains(assetID), let descriptor = descriptor(assetID) else { return }
         let bounds: ObjectBounds
         do {
             bounds = try await RoomScene.bounds(of: descriptor)
@@ -583,7 +586,7 @@ public final class EditorModel {
     public func resetDecor() {
         endGesture()
         orbitCamera = nil
-        var changed = RoomScene.defaultLayout()
+        var changed = RoomScene.defaultLayout(layout.decor)
         for i in changed.objects.indices {
             changed.objects[i].photoPath = layout.objects.first { $0.id == changed.objects[i].id }?.photoPath
         }

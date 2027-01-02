@@ -228,14 +228,20 @@ private final class RoomEnvironments {
 /// Light of a lamp model: any catalog model with an entity named "bulb".
 @MainActor
 final class LampLight: Entity {
-    private static let color = NSColor(srgbRed: 1, green: 0.66, blue: 0.34, alpha: 1)
+    static let ownColor = CoverLight.linear([1, 0.66, 0.34])
     private var bulbs: [ModelEntity] = []
+    private var glass: [ModelEntity] = []
     private let glow = PointLight()
     private var beam: SpotLight?
 
     /// 0 when off, 1 when on.
     var level: Float = 0 {
         didSet { if level != oldValue { applyLevel() } }
+    }
+
+    /// Linear. It may go over 1: the excess makes the light stronger.
+    var color = LampLight.ownColor {
+        didSet { if color != oldValue { applyLevel() } }
     }
 
     required init() { super.init() }
@@ -246,19 +252,17 @@ final class LampLight: Entity {
         self.init()
         let centre = bulb.visualBounds(relativeTo: model).center
         position = centre
-        func collect(_ entity: Entity) {
-            if let entity = entity as? ModelEntity { bulbs.append(entity) }
-            entity.children.forEach(collect)
+        func models(_ entity: Entity) -> [ModelEntity] {
+            [entity as? ModelEntity].compactMap { $0 } + entity.children.flatMap(models)
         }
-        collect(bulb)
+        bulbs = models(bulb)
+        glass = model.findEntity(named: "glass").map(models) ?? []
 
-        glow.light.color = Self.color
         glow.light.attenuationRadius = 5
         addChild(glow)
         if let direction {
             glow.position = normalize(direction) * 0.10
             let beam = SpotLight()
-            beam.light.color = Self.color
             beam.light.innerAngleInDegrees = 34
             beam.light.outerAngleInDegrees = 74
             beam.light.attenuationRadius = 7
@@ -272,15 +276,30 @@ final class LampLight: Entity {
 
     private func applyLevel() {
         isEnabled = level > 0
-        glow.light.intensity = level * (beam == nil ? 7000 : 4200)
-        beam?.light.intensity = level * 52000
+        let strength = color.max()
+        func display(_ color: SIMD3<Float>) -> NSColor {
+            let c = CoverLight.encoded(color)
+            return NSColor(srgbRed: CGFloat(c.x), green: CGFloat(c.y), blue: CGFloat(c.z), alpha: 1)
+        }
+        let light = display(color / strength)
+        glow.light.color = light
+        beam?.light.color = light
+        glow.light.intensity = level * strength * (beam == nil ? 7000 : 4200)
+        beam?.light.intensity = level * strength * 52000
         var material = PhysicallyBasedMaterial()
         material.baseColor = .init(tint: NSColor(srgbRed: 0.93, green: 0.90, blue: 0.82, alpha: 1))
         material.roughness = 0.3
-        material.emissiveColor = .init(color: NSColor(srgbRed: 1, green: 0.74, blue: 0.42, alpha: 1))
+        material.emissiveColor = .init(color: display(color / strength * 0.87 + 0.13))
         material.emissiveIntensity = level * 6
-        for bulb in bulbs {
-            bulb.model?.materials = Array(repeating: material, count: bulb.model?.materials.count ?? 1)
+        func paint(_ entities: [ModelEntity], _ material: PhysicallyBasedMaterial) {
+            for entity in entities {
+                entity.model?.materials = Array(repeating: material, count: entity.model?.materials.count ?? 1)
+            }
         }
+        paint(bulbs, material)
+        material.roughness = 0.06
+        material.emissiveIntensity = level * 1.4
+        material.blending = .transparent(opacity: .init(floatLiteral: 0.22))
+        paint(glass, material)
     }
 }

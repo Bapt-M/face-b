@@ -16,5 +16,8 @@
   {"id": "carved_wooden_elephant", "name": "Éléphant en bois sculpté", "file": "carved_wooden_elephant.usdz", "category": "sculpture", "support": "furniture", "defaultScale": 2},
   {"id": "ceramic_vase_01", "name": "Vase en céramique blanche", "file": "ceramic_vase_01.usdz", "category": "objet", "support": "furniture", "defaultScale": 1},
   {"id": "brass_vase_01", "name": "Grand vase en laiton", "file": "brass_vase_01.usdz", "category": "objet", "support": "furniture", "defaultScale": 1},
-  {"id": "book_encyclopedia_set_01", "name": "Encyclopédie reliée", "file": "book_encyclopedia_set_01.usdz", "category": "objet", "support": "furniture", "defaultScale": 1}
+  {"id": "book_encyclopedia_set_01", "name": "Encyclopédie reliée", "file": "book_encyclopedia_set_01.usdz", "category": "objet", "support": "furniture", "defaultScale": 1},
+  {"id": "walnut_desk", "name": "Bureau en noyer", "file": "walnut_desk.usdz", "category": "meuble", "support": "floor", "defaultScale": 1},
+  {"id": "glass_lamp", "name": "Lampe de verre", "file": "glass_lamp.usdz", "category": "lampe", "support": "furniture", "defaultScale": 1},
+  {"id": "backlit_frame", "name": "Cadre rétroéclairé", "file": "backlit_frame.usdz", "category": "tableau", "support": "wall", "defaultScale": 1}
 ]

@@ -79,12 +79,15 @@ extension RoomScene {
 
     /// Visible part of an object, or `nil` when it is out of view.
     public func rect(of id: UUID, viewSize: CGSize) -> CGRect? {
-        guard let object = objects[id], let shape = object.shape, viewSize.width > 0, viewSize.height > 0 else {
-            return nil
-        }
-        let camera = camera(viewSize), matrix = object.node.transformMatrix(relativeTo: root)
+        guard let object = objects[id], let shape = object.shape else { return nil }
+        return rect(around: shape.outline, of: object.node, viewSize)
+    }
+
+    private func rect(around points: [SIMD3<Float>], of node: Entity, _ viewSize: CGSize) -> CGRect? {
+        guard viewSize.width > 0, viewSize.height > 0 else { return nil }
+        let camera = camera(viewSize), matrix = node.transformMatrix(relativeTo: root)
         var box = CGRect.null
-        for p in shape.outline {
+        for p in points {
             let q = matrix * SIMD4(p, 1)
             guard let point = camera.project(SIMD3(q.x, q.y, q.z), viewSize) else { continue }
             box = box.union(CGRect(origin: point, size: .zero))
@@ -95,6 +98,11 @@ extension RoomScene {
 
     /// Clickable area, or `nil` when the object is missing or out of view.
     public func hotspotRect(_ hotspot: Hotspot, viewSize: CGSize) -> CGRect? {
+        if hotspot == .next, let top = objects.values.lazy.compactMap({ $0.content as? SleevePile }).first?.sleeves.first {
+            let box = top.visualBounds(relativeTo: top)
+            let corners = [(box.min.x, box.min.y), (box.max.x, box.min.y), (box.min.x, box.max.y), (box.max.x, box.max.y)]
+            return rect(around: corners.map { [$0.0, $0.1, box.max.z] }, of: top, viewSize)
+        }
         let match = layout.objects.first { placed in
             guard let object = objects[placed.id], object.shape != nil else { return false }
             return switch hotspot {
@@ -103,7 +111,7 @@ extension RoomScene {
             case .turntable: placed.assetID == RoomAssets.turntableID
             case .lamp: object.lamp != nil
             case .current: placed.assetID == RoomAssets.currentSleeveID
-            case .stack: placed.assetID == RoomAssets.recentStackID
+            case .stack: placed.assetID == RoomAssets.recentStackID || placed.assetID == RoomAssets.pileID
             }
         }
         return match.flatMap { rect(of: $0.id, viewSize: viewSize) }

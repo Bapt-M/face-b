@@ -39,7 +39,7 @@ struct RoomSceneTests {
         for object in layout.objects where !RoomAssets.reservedIDs.contains(object.assetID) {
             #expect(catalog[object.assetID] != nil, "\(object.assetID)")
         }
-        #expect(RoomAssets.protectedIDs.isSubset(of: Set(layout.objects.map(\.assetID))))
+        #expect(RoomAssets.protectedIDs(in: .salon).isSubset(of: Set(layout.objects.map(\.assetID))))
         #expect(RoomAssets.reservedIDs.isDisjoint(with: catalog.keys))
     }
 
@@ -216,7 +216,8 @@ struct RoomSceneTests {
 
     @Test func hotspotsAreInsideEveryView() async throws {
         let scene = await scene()
-        for framing in CameraFraming.allCases {
+        // The closest view is filled by the turntable: what stands around may be cut.
+        for framing in CameraFraming.allCases where framing != .near {
             scene.framing = framing
             for size in Self.screens {
                 let view = CGRect(origin: .zero, size: size)
@@ -453,15 +454,18 @@ struct RoomSceneTests {
         }
     }
 
-    /// Writes the reference pictures to `ROOM_RENDER_DIR`.
+    /// Writes the reference pictures of `ROOM_DECOR` to `ROOM_RENDER_DIR`.
     @Test(.enabled(if: ProcessInfo.processInfo.environment["ROOM_RENDER_DIR"] != nil))
     func referencePictures() async throws {
         let directory = URL(fileURLWithPath: ProcessInfo.processInfo.environment["ROOM_RENDER_DIR"]!)
-        let scene = await scene()
-        let tracks = (0..<6).map { track("\($0)", artwork: cover($0)) }
+        let decor = ProcessInfo.processInfo.environment["ROOM_DECOR"].flatMap(Decor.init(rawValue:)) ?? .salon
+        let scene = await scene(RoomScene.defaultLayout(decor))
+        let tint = ProcessInfo.processInfo.environment["ROOM_TINT"].flatMap(Int.init)
+        let tracks = (0..<6).map { track("\($0)", artwork: cover($0 + (tint ?? 0))) }
         scene.apply(
             state: PlaybackState(track: tracks[0], isPlaying: true, elapsed: 60, timestamp: Date()),
-            history: Array(tracks.dropFirst()))
+            history: Array(tracks.dropFirst()), upcoming: decor == .desk ? Array(tracks.dropFirst()) : [])
+        scene.lampFollowsCover = tint != nil
         await scene.waitUntilLoaded()
         scene.advance(by: 6)
         for ambience in Ambience.allCases {

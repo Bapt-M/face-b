@@ -67,4 +67,17 @@ import Testing
         let old = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"framing": "wide"}"#.utf8))
         #expect(!old.showsLyrics && old.lyricsPlaces.isEmpty)
     }
+
+    @Test func everyDecorKeepsItsView() throws {
+        var settings = AppSettings(framing: .television)
+        settings.lyricsPlace = LyricsPlace(x: 0.4, y: 0.4)
+        settings.use(.desk)
+        #expect(settings.framing == .near && settings.lyricsPlace == .standard(.near, in: .desk))
+        settings.framing = .mid
+        settings = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings))
+        settings.use(.salon)
+        #expect(settings.framing == .television && settings.lyricsPlace == LyricsPlace(x: 0.4, y: 0.4))
+        settings.use(.desk)
+        #expect(settings.framing == .mid)
+    }
 }

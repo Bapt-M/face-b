@@ -27,8 +27,49 @@ struct RealisticTests {
         let baker = RealisticBaker(directory: folder)
         var layout = RoomScene.defaultLayout()
         layout.objects[0].position.x += 0.1
-        #expect(baker.pack(for: layout) == nil)
-        #expect(baker.pack(for: RoomLayout())?.directory == RealisticPack.bundled?.directory)
+        #expect(baker.pack(for: layout, .wide) == nil)
+        #expect(baker.pack(for: RoomLayout(), .wide)?.directory == RealisticPack.bundled?.directory)
+    }
+
+    @Test func imagesOfSavedRoomsStay() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let baker = RealisticBaker(directory: folder)
+        let salons = (1...3).map { i in
+            var layout = RoomScene.defaultLayout()
+            layout.objects[0].position.x += Float(i) / 10
+            return layout
+        }
+        var desk = RoomScene.defaultLayout(.desk)
+        desk.objects[0].position.x += 0.1
+        let folders = (salons + [desk]).map(baker.folder(for:))
+        for url in folders { try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true) }
+        baker.kept = [salons[0]]
+        try baker.removeOldImages(besides: folders[2])
+        #expect(folders.map { FileManager.default.fileExists(atPath: $0.path) } == [true, false, true, true])
+    }
+
+    /// The images left out of the app are the only ones to compute for a default room.
+    @Test(.enabled(if: RealisticPack.bundled(for: .desk) != nil))
+    func defaultRoomsComputeOnlyTheMissingViews() throws {
+        let baker = RealisticBaker(directory: URL(fileURLWithPath: "/nonexistent"))
+        let output = URL(fileURLWithPath: "/tmp/out"), catalog = RoomAssets.bundledCatalog()
+        let salon = RoomScene.defaultLayout(), desk = RoomScene.defaultLayout(.desk)
+        #expect(Array(RealisticBaker.job(salon, catalog: catalog, output: output).cameras.keys) == ["near"])
+        let job = RealisticBaker.job(desk, catalog: catalog, output: output)
+        #expect(Set(job.cameras.keys) == ["wide", "mid", "close", "television"])
+        #expect(job.decor == .desk && job.objects.count == desk.objects.count)
+        #expect(baker.pack(for: desk, .near)?.directory == RealisticPack.bundled(for: .desk)?.directory)
+        #expect(baker.pack(for: desk, .wide) == nil)
+
+        let room = try #require(RealisticPack.bundled(for: .desk).flatMap { RealisticRoom(pack: $0) })
+        room.framing = .near
+        for size in [CGSize(width: 1512, height: 982), CGSize(width: 1920, height: 1080)] {
+            for spot in [Hotspot.next, .turntable, .current, .stack] {
+                #expect(room.hotspotRect(spot, viewSize: size) != nil, "\(spot)")
+            }
+            #expect(room.hotspotRect(.previous, viewSize: size) == nil)
+        }
     }
 
     @Test func jobDescribesTheRoom() throws {
@@ -41,7 +82,7 @@ struct RealisticTests {
         #expect(job.objects.first { $0.assetID == RoomAssets.turntableID }?.path == nil)
         for object in job.objects { if let path = object.path { #expect(FileManager.default.fileExists(atPath: path)) } }
         #expect(job.objects.compactMap(\.frame) == [RealisticPack.pictureName(frame)])
-        #expect(Set(job.cameras.keys) == ["wide", "mid", "close", "television"])
+        #expect(Set(job.cameras.keys) == ["wide", "mid", "close", "near", "television"])
 
         let json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(job)) as? [String: Any])
         let camera = try #require((json["cameras"] as? [String: [Any]])?["wide"])
@@ -70,7 +111,7 @@ struct RealisticTests {
         while baker.progress != nil { try await Task.sleep(for: .milliseconds(200)) }
         #expect(baker.failure == nil)
         #expect(steps.count > 2 && steps == steps.sorted())
-        let pack = try #require(baker.pack(for: layout))
+        let pack = try #require(baker.pack(for: layout, .wide))
         #expect(pack.directory.deletingLastPathComponent().path == folder.path)
         #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).count == 1)
 
@@ -146,7 +187,7 @@ struct RealisticTests {
     @Test(.enabled(if: RealisticPack.bundled != nil))
     func bundledImagesAreComplete() throws {
         let pack = try #require(RealisticPack.bundled)
-        #expect(pack.views.count == CameraFraming.allCases.count)
+        #expect(Set(pack.views.keys) == Set(CameraFraming.allCases).subtracting([.near]))
         for (framing, view) in pack.views {
             #expect(Set(view.quads.map(\.name)).isSuperset(of: ["previous", "current", "next", "stack0"]))
             for light in RealisticPack.Light.allCases {
@@ -164,7 +205,7 @@ struct RealisticTests {
     @Test(.enabled(if: RealisticPack.bundled != nil))
     func hotspotsStayInsideTheScreen() throws {
         let room = try #require(RealisticPack.bundled.flatMap({ RealisticRoom(pack: $0) }))
-        for framing in CameraFraming.allCases {
+        for framing in CameraFraming.allCases where framing != .near {
             room.framing = framing
             for size in [CGSize(width: 1512, height: 982), CGSize(width: 1920, height: 1080), CGSize(width: 1024, height: 768)] {
                 for spot in [Hotspot.previous, .next, .turntable, .current, .stack] {
@@ -235,12 +276,14 @@ struct RealisticTests {
             try FileManager.default.contentsOfDirectory(at: URL(fileURLWithPath: $0), includingPropertiesForKeys: nil)
                 .filter { $0.pathExtension == "jpg" }.sorted { $0.path < $1.path }.map { try Data(contentsOf: $0) }
         } ?? []
-        let tracks = covers.enumerated().map { track("\($0.offset)", $0.element) }
-        var layout = RoomScene.defaultLayout()
+        var tracks = covers.enumerated().map { track("\($0.offset)", $0.element) }
+        // `REALISTIC_FIRST` is the number of the cover being played.
+        if let first = environment["REALISTIC_FIRST"].flatMap(Int.init) { tracks.swapAt(0, first) }
+        var layout = RoomScene.defaultLayout(environment["ROOM_DECOR"].flatMap(Decor.init(rawValue:)) ?? .salon)
         for i in layout.objects.indices { layout.objects[i].photoPath = environment["REALISTIC_PHOTO"] }
         let room = try #require(RealisticRoom(pack: pack, layout: layout))
         let framings = environment["REALISTIC_FRAMING"].flatMap(CameraFraming.init(rawValue:)).map { [$0] }
-            ?? CameraFraming.allCases
+            ?? CameraFraming.allCases.filter(pack.shows)
         for framing in framings {
             room.framing = framing
             for ambience in Ambience.allCases {
@@ -249,6 +292,9 @@ struct RealisticTests {
                     state: PlaybackState(track: tracks.first ?? track("a"), isPlaying: true, elapsed: 60),
                     history: tracks.last.map { [$0] } ?? [], upcoming: Array(tracks.dropFirst().dropLast()))
                 room.advance(by: 8)
+                room.lampFollowsCover = environment["ROOM_TINT"] != nil
+                await room.waitUntilLoaded()
+                room.advance(by: 4)
                 let image = try #require(await room.snapshot(size: CGSize(width: 1920, height: 1200)))
                 let url = out.appendingPathComponent("app-\(ambience.rawValue)-\(framing.rawValue).png")
                 let file = try #require(CGImageDestinationCreateWithURL(url as CFURL, "public.png" as CFString, 1, nil))

@@ -11,10 +11,11 @@ final class SleeveStand: Entity {
     private static let lean: Float = 9 * .pi / 180
     private static let step = SIMD2<Float>(0.040, 0.015)
 
-    convenience init(sleeves count: Int) {
+    /// A `wide` block is as long as the sleeve.
+    convenience init(sleeves count: Int, wide: Bool = false) {
         self.init()
         let extra = Float(count - 1)
-        let size = SIMD3<Float>(0.21 + extra * Self.step.x, 0.024, 0.058 + extra * Self.step.y)
+        let size = SIMD3<Float>((wide ? 0.345 : 0.21) + extra * Self.step.x, 0.024, 0.058 + extra * Self.step.y)
         let block = ModelEntity(
             mesh: TurntableMesh.resource(
                 TurntableMesh.roundedBox(size, corner: 0.004, bevel: 0.002)
@@ -35,6 +36,32 @@ final class SleeveStand: Entity {
     }
 
     required init() { super.init() }
+}
+
+/// Album sleeves lying on top of each other, the next one on top.
+@MainActor
+final class SleevePile: Entity {
+    /// From top to bottom.
+    private(set) var sleeves: [SleeveEntity] = []
+    /// x, z and turn in degrees; `bake.py` uses the same values.
+    private static let places: [SIMD3<Float>] = [[0, 0, -7], [-0.028, -0.012, 4], [0.030, -0.020, -15], [-0.012, 0.022, 11]]
+
+    required init() {
+        super.init()
+        let size: Float = 0.315, thickness = SleeveEntity.thickness
+        for (i, place) in Self.places.enumerated() {
+            let sleeve = SleeveEntity(size: size)
+            RoomMerge.merge(sleeve)
+            sleeve.orientation = simd_quatf(angle: -.pi / 2, axis: [1, 0, 0])
+            sleeve.position.z = size / 2
+            let holder = Entity()
+            holder.position = [place.x, (Float(Self.places.count - 1 - i) + 0.5) * thickness, place.y]
+            holder.orientation = simd_quatf(angle: place.z * .pi / 180, axis: [0, 1, 0])
+            holder.addChild(sleeve)
+            addChild(holder)
+            sleeves.append(sleeve)
+        }
+    }
 }
 
 /// A sleeve slot remembers its cover, so that nothing is decoded or uploaded twice.

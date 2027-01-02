@@ -45,6 +45,10 @@ private final class Recorder: DesktopShellDelegate {
     func shellSend(_ command: PlayerCommand) { commands.append(command) }
     func shellUpdate(_ settings: AppSettings) { updates.append(settings) }
     func shellArrangeRoom() {}
+    var decorCalls: [String] = []
+    func shellSaveDecor() { decorCalls.append("save") }
+    func shellRestoreDecor(_ id: UUID) { decorCalls.append("restore \(id)") }
+    func shellDeleteDecor(_ id: UUID) { decorCalls.append("delete \(id)") }
     func shellOpenSettings() {}
     func shellQuit() {}
 }
@@ -68,7 +72,8 @@ private func click(_ title: String, in menu: NSMenu) {
     let titles = controller.menu.items.filter { !$0.isSeparatorItem }.map(\.title)
     #expect(titles == [
         "Chanson", "Artiste", "Aucun lecteur ouvert", "Précédent", "Pause", "Suivant",
-        "Ambiance", "Cadrage", "Fond transparent", "Paroles", "Écrans", "Aménager…", "Réglages…", "Quitter",
+        "Ambiance", "Décor", "Cadrage", "Lampe aux couleurs de la pochette", "Fond transparent", "Paroles", "Écrans",
+        "Aménager…", "Réglages…", "Quitter",
     ])
     click("Suivant", in: controller.menu)
     click("Fond transparent", in: controller.menu)
@@ -76,6 +81,30 @@ private func click(_ title: String, in menu: NSMenu) {
     #expect(recorder.commands == [.next])
     #expect(recorder.updates.map(\.transparentBackground) == [true, false])
     #expect(recorder.updates.map(\.showsLyrics) == [false, true])
+}
+
+@MainActor
+@Test func savedDecorsAreInTheMenu() throws {
+    _ = NSApplication.shared
+    let recorder = Recorder()
+    let controller = MenuBarController(delegate: recorder)
+    controller.settings = AppSettings()
+    func decors() throws -> NSMenu { try #require(controller.menu.items.first { $0.title == "Décor" }?.submenu) }
+    #expect(try decors().items.filter { !$0.isSeparatorItem }.map(\.title) == ["Salon", "Bureau", "Enregistrer le décor actuel…"])
+
+    let view = AppSettings().view
+    let first = SavedDecor(name: "Mon salon", layout: RoomLayout(), view: view)
+    let second = SavedDecor(name: "Nuit", layout: RoomLayout(decor: .desk), view: view)
+    controller.savedDecors = [first, second]
+    controller.shownDecor = second.id
+    #expect(try decors().items.filter { !$0.isSeparatorItem }.map(\.title) == [
+        "Salon", "Bureau", "Mon salon", "Nuit", "Enregistrer le décor actuel…", "Supprimer",
+    ])
+    #expect(try decors().items.filter { $0.state == .on }.map(\.title) == ["Salon", "Nuit"])
+    click("Mon salon", in: try decors())
+    click("Enregistrer le décor actuel…", in: try decors())
+    click("Nuit…", in: try #require(decors().items.last?.submenu))
+    #expect(recorder.decorCalls == ["restore \(first.id)", "save", "delete \(second.id)"])
 }
 
 @MainActor

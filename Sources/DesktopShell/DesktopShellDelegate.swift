@@ -1,4 +1,5 @@
 import FaceBCore
+import Foundation
 
 /// Every user action from the menu and the settings view.
 @MainActor
@@ -9,6 +10,10 @@ public protocol DesktopShellDelegate: AnyObject {
     func shellArrangeRoom()
     /// Starts computing the realistic images of the current room, or stops.
     func shellComputeRoom(_ start: Bool)
+    /// Asks for a name, then keeps the current arrangement.
+    func shellSaveDecor()
+    func shellRestoreDecor(_ id: UUID)
+    func shellDeleteDecor(_ id: UUID)
     func shellOpenSettings()
     func shellQuit()
 }

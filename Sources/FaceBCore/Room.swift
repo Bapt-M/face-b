@@ -70,12 +70,16 @@ public struct CameraPose: Sendable, Codable, Equatable {
 }
 
 public struct RoomLayout: Sendable, Codable, Equatable {
+    public var decor: Decor
     public var objects: [PlacedObject]
     /// One photo for every frame, as in older files. `sharePhoto()` gives it to each of them.
     public var framePhotoPath: String?
     public var customCamera: CameraPose?
 
-    public init(objects: [PlacedObject] = [], framePhotoPath: String? = nil, customCamera: CameraPose? = nil) {
+    public init(
+        decor: Decor = .salon, objects: [PlacedObject] = [], framePhotoPath: String? = nil, customCamera: CameraPose? = nil
+    ) {
+        self.decor = decor
         self.objects = objects
         self.framePhotoPath = framePhotoPath
         self.customCamera = customCamera
@@ -85,6 +89,7 @@ public struct RoomLayout: Sendable, Codable, Equatable {
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         self.init()
+        decor = try values.decodeIfPresent(Decor.self, forKey: .decor) ?? decor
         objects = try values.decodeIfPresent([PlacedObject].self, forKey: .objects) ?? objects
         framePhotoPath = try values.decodeIfPresent(String.self, forKey: .framePhotoPath)
         customCamera = try values.decodeIfPresent(CameraPose.self, forKey: .customCamera)

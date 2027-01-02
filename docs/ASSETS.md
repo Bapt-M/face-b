@@ -1,6 +1,6 @@
 # Assets
 
-All models and textures come from [Poly Haven](https://polyhaven.com) and are released under
+Unless noted below, models and textures come from [Poly Haven](https://polyhaven.com) and are released under
 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Credit is not required; authors are listed anyway.
 
 Rebuild with `scripts/assets/build.sh` (needs Blender; `BLENDER` overrides its path). Downloads go to a temporary
@@ -31,6 +31,9 @@ Each file is in `Sources/RoomKit/Resources`. Models were reduced to at most 40 0
 | `brass_vase_01.usdz` | https://polyhaven.com/a/brass_vase_01 | Rico Cilliers | CC0 1.0 |
 | `book_encyclopedia_set_01.usdz` | https://polyhaven.com/a/book_encyclopedia_set_01 | John Malcolm | CC0 1.0 |
 
+`walnut_desk.usdz`, `glass_lamp.usdz` and `backlit_frame.usdz` were made for this project by `scripts/assets/desk.py`.
+They are under the licence of the project; their wood is the CC0 texture `walnut_veneer` below.
+
 ## Textures
 
 2K JPEG, unmodified, in `Resources/textures`. Normal maps use the OpenGL convention.
@@ -54,7 +57,7 @@ Each file is in `Sources/RoomKit/Resources`. Models were reduced to at most 40 0
 | `oak_wood_planks_*.jpg` | https://polyhaven.com/a/oak_wood_planks | Dimitrios Savva | CC0 1.0 |
 | `walnut_veneer_*.jpg` | https://polyhaven.com/a/walnut_veneer | Jenelle van Heerden | CC0 1.0 |
 
-The images in `Resources/realistic` are renders of the models and textures above, made with
+The images in `Resources/realistic` and `Resources/realistic-desk` are renders of the models and textures above, made with
 `scripts/realistic/build.sh`.
 
 ## Conventions
@@ -74,6 +77,7 @@ The named entity is itself the one carrying the model component.
 | `bulb` | `desk_lamp_arm_01.usdz` (main table lamp) | Bulb mesh, centre near (0.19, 0.78, 0). The shade opens towards +X and down. |
 | `bulb` | `vintage_oil_lamp.usdz` | Flame quad, centre near (0, 0.50, 0). |
 | `modern_wooden_cabinet_body`, `_door_l`, `_door_r` | `modern_wooden_cabinet.usdz` | Sliding doors are separate. Top surface at y = 0.68. |
+| `bulb`, `glass` | `glass_lamp.usdz` | Bulb and ribbed globe. The simple 3D makes the globe clear and lets it glow with the lamp. |
 | `books` | `book_encyclopedia_set_01.usdz` | The twenty volumes merged. |
 
 Other entities keep their source names.

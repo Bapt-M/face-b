@@ -23,6 +23,26 @@ public enum CameraFraming: String, Sendable, Codable, CaseIterable, CodingKeyRep
     case wide
     case mid
     case close
+    /// Looking down on the turntable, from right in front of it.
+    case near
     /// From a sofa in front of the furniture, whose front edge is on the bottom of the screen.
     case television
+}
+
+/// A furnished room. Each one keeps its own arrangement and its own view.
+public enum Decor: String, Sendable, Codable, CaseIterable, CodingKeyRepresentable {
+    /// A sideboard in a living room.
+    case salon
+    /// A walnut desk against a wall, in warm light.
+    case desk
+
+    public var defaultFraming: CameraFraming {
+        switch self {
+        case .salon: .wide
+        case .desk: .near
+        }
+    }
+
+    /// Until the user chooses.
+    public var lampFollowsCover: Bool { self == .desk }
 }

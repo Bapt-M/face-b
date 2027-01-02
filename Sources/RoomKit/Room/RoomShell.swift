@@ -1,3 +1,4 @@
+import FaceBCore
 import RealityKit
 import simd
 
@@ -8,12 +9,14 @@ final class RoomShell: Entity {
     static let height: Float = 5
     static let depth: Float = 9
 
-    required init() {
+    required convenience init() { self.init(.salon) }
+
+    init(_ decor: Decor) {
         super.init()
         name = "shell"
         let wall = ModelEntity(
             mesh: Self.plane(Self.width, Self.height, tile: 2.2),
-            materials: [Self.plaster()])
+            materials: [decor == .desk ? Self.smoothPlaster() : Self.plaster()])
         wall.orientation = simd_quatf(angle: .pi / 2, axis: [1, 0, 0])
         wall.position.y = Self.height / 2
         addChild(wall)
@@ -67,6 +70,10 @@ final class RoomShell: Entity {
             material.normal = .init(texture: TurntableMaterials.sampled(map))
         }
         return material
+    }
+
+    private static func smoothPlaster() -> PhysicallyBasedMaterial {
+        TurntableMaterials.solid(TurntableMaterials.rgb(0.80, 0.70, 0.57), roughness: 0.95)
     }
 
     private static func plaster() -> PhysicallyBasedMaterial {

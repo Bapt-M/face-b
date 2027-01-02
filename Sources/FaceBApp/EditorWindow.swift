@@ -21,7 +21,9 @@ final class EditorWindow: NSObject, NSWindowDelegate {
             window.makeKeyAndOrderFront(nil)
             return
         }
-        let scene = RoomScene(catalog: EditorCatalog.descriptors(), layout: RoomScene.resolved(store.load()))
+        let layout = RoomScene.resolved(store.load())
+        let scene = RoomScene(catalog: EditorCatalog.descriptors(), layout: layout)
+        scene.framing = layout.decor.defaultFraming
         scene.ambience = ambience
         let view = EditorView(scene: scene, store: store, onChange: onChange) { [weak self] in
             self?.window?.close()

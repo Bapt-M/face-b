@@ -21,6 +21,7 @@ a=sys.argv[sys.argv.index('--')+1:]
 cfg=json.load(open(a[0])); HERE=os.path.dirname(os.path.abspath(a[0]))
 RES,OUT=(os.path.join(HERE,cfg[k]) for k in ('resources','output')); GEO=RES+'/bake'; TEX=cfg.get('textures',GEO+'/textures')
 W,SPP,ARMSPP=cfg.get('width',2560),cfg.get('samples',160),cfg.get('armSamples',64); ASPECT=cfg.get('aspect',1.6)
+DESK=cfg.get('decor')=='desk'  # smooth plaster, a pale deck, a long ledge under the cover
 os.makedirs(OUT,exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc=bpy.context.scene; col=sc.collection
@@ -77,11 +78,11 @@ def box(name,lo,hi,m,bevel=0):
         b=o.modifiers.new('b','BEVEL'); b.width=bevel; b.segments=3
     o.data.materials.append(m); return o
 # ---------- room
-wall,t,b=pbr('wall',RES+'/textures/wall_diffuse.jpg',RES+'/textures/wall_roughness.jpg',RES+'/textures/wall_normal.jpg',(1/2.6,)*3,'Object',nstr=.8)
+wall,t,b=pbr('wall',RES+'/textures/wall_diffuse.jpg',RES+'/textures/wall_roughness.jpg',RES+'/textures/wall_normal.jpg',(1/2.6,)*3,'Object',nstr=.12 if DESK else .8)
 for l in list(b.inputs['Base Color'].links): t.links.remove(l)
 cr=t.nodes.new('ShaderNodeMix'); cr.data_type='RGBA'
 t.links.new(ramp(t,noise(t,1.3,mapping(t,(1,1,1),'Object'),9),.35,.65),cr.inputs[0])
-cr.inputs[6].default_value=(*lin((.86,.80,.70)),1); cr.inputs[7].default_value=(*lin((.89,.835,.745)),1)
+cr.inputs[6].default_value=(*lin((.80,.69,.55) if DESK else (.86,.80,.70)),1); cr.inputs[7].default_value=(*lin((.83,.725,.59) if DESK else (.89,.835,.745)),1)
 t.links.new(cr.outputs[2],b.inputs['Base Color']); b.inputs['Specular IOR Level'].default_value=.25
 X0,X1,Y1,Z1=-3.3,4.3,3.0,7.3
 def wallbox(n,lo,hi): return box(n,lo,hi,wall)
@@ -168,7 +169,7 @@ quads=[]
 def stand(names,o):
     pos,turn=o['position'],math.degrees(o['rotationY']); images=names; ST=.040 if len(names)>1 else .03
     n=len(images); ex=n-1; objs=[]; lean=math.radians(9)
-    sx,sz=.21+ex*ST,.058+ex*.015
+    sx,sz=(.345 if DESK else .21)+ex*ST,.058+ex*.015
     b_=box('block',(-sx/2,0,-sz/2),(sx/2,.024,sz/2),walnutO,.003); objs.append(b_)
     for i,I in enumerate(images):
         off=i-ex/2; e=bpy.data.objects.new('lean',None); col.objects.link(e); e.location=P(off*ST,.011,.012-off*.015); e.rotation_euler=(-lean,0,math.radians([0,.6,-.5,.4][i%4]))
@@ -179,6 +180,19 @@ def stand(names,o):
         for k,c in enumerate(((0,0),(1,0),(1,1),(0,1))): uv.data[k].uv=c
         f=bpy.data.objects.new('cover',me); col.objects.link(f); me.materials.append(blankmat(0)); quads.append((I,f)); f.parent=e; objs.append(e)
     place(objs,pos,turn)
+def pile(names,o):
+    """Covers lying on each other, the first one on top."""
+    objs=[]; n=len(names); s=.315; T=.0036
+    for i,I in enumerate(names):
+        dx,dz,turn=PILE[i%len(PILE)]; e=bpy.data.objects.new('flat',None); col.objects.link(e); e.location=P(dx,(n-1-i)*T,dz); e.rotation_euler=(0,0,math.radians(turn)); objs.append(e)
+        b_=box('sleeve',(-s/2,.0001,-s/2),(s/2,T,s/2),card,.0007); b_.parent=e
+        me=bpy.data.meshes.new('q'); q=T+.0002; h=s/2-.0006
+        me.from_pydata([P(-h,q,h),P(h,q,h),P(h,q,-h),P(-h,q,-h)],[],[(0,1,2,3)]); uv=me.uv_layers.new()
+        for k,c in enumerate(((0,0),(1,0),(1,1),(0,1))): uv.data[k].uv=c
+        f=bpy.data.objects.new('cover',me); col.objects.link(f); me.materials.append(blankmat(0)); f.parent=e; quads.append((I,f)); under[I]=(f'pile{id(o)}',i)
+    place(objs,o['position'],math.degrees(o['rotationY']),o['scale'])
+under={}; PILE=((0,0,-7),(-.028,-.012,4),(.030,-.020,-15),(-.012,.022,11))
+if 'faceb.sleeves.pile' in where: pile(['next','stack0','stack1','stack2'],where['faceb.sleeves.pile'])
 for k,names in (('previous',['previous']),('current',['current']),('next',['next']),('recent',[f'stack{i}' for i in range(cfg.get('stack',6))])):
     if 'faceb.sleeve%s.%s'%('s' if k=='recent' else '',k) in where: stand(names,where['faceb.sleeve%s.%s'%('s' if k=='recent' else '',k)])
 # ---------- frame picture + glass
@@ -187,6 +201,16 @@ gm=bpy.data.materials.new('glass'); gm.use_nodes=True; t=gm.node_tree; t.nodes.c
 tr=t.nodes.new('ShaderNodeBsdfTransparent'); gl=t.nodes.new('ShaderNodeBsdfGlossy'); gl.inputs['Roughness'].default_value=.02
 fz=t.nodes.new('ShaderNodeFresnel'); fz.inputs[0].default_value=1.45; mx=t.nodes.new('ShaderNodeMixShader'); ou=t.nodes.new('ShaderNodeOutputMaterial')
 t.links.new(fz.outputs[0],mx.inputs[0]); t.links.new(tr.outputs[0],mx.inputs[1]); t.links.new(gl.outputs[0],mx.inputs[2]); t.links.new(mx.outputs[0],ou.inputs[0])
+def clearglass():
+    """Bends the view, but lets the light of the bulb through: caustics are off."""
+    m=bpy.data.materials.new('clear'); m.use_nodes=True; t=m.node_tree; t.nodes.clear()
+    g=t.nodes.new('ShaderNodeBsdfGlass'); g.inputs['Roughness'].default_value=.01; g.inputs['IOR'].default_value=1.12
+    c_=t.nodes.new('ShaderNodeBsdfTransparent'); gl_=t.nodes.new('ShaderNodeBsdfGlossy'); gl_.inputs['Roughness'].default_value=.05
+    f=t.nodes.new('ShaderNodeFresnel'); f.inputs[0].default_value=1.45; m1=t.nodes.new('ShaderNodeMixShader'); m2=t.nodes.new('ShaderNodeMixShader')
+    p_=t.nodes.new('ShaderNodeLightPath'); o_=t.nodes.new('ShaderNodeOutputMaterial'); L=t.links.new
+    L(f.outputs[0],m1.inputs[0]); L(g.outputs[0],m1.inputs[1]); L(gl_.outputs[0],m1.inputs[2])
+    L(mathn(t,'MAXIMUM',p_.outputs['Is Shadow Ray'],p_.outputs['Is Diffuse Ray']),m2.inputs[0]); L(m1.outputs[0],m2.inputs[1]); L(c_.outputs[0],m2.inputs[2]); L(m2.outputs[0],o_.inputs[0]); return m
+clear=clearglass(); GLASS_BULB,GLOW=cfg.get('glassBulb',90),cfg.get('glow',5)
 def corners(o):
     """World corners of a flat picture, bottom left first then anticlockwise: where its texture coordinates are 0 or 1."""
     me=o.data; P3=np.array([o.matrix_world@v.co for v in me.vertices]); uv_=me.uv_layers.active
@@ -247,11 +271,12 @@ def matfor(n,o):
         if 'r0.45' in n: return plastic('dial',(.05,.05,.05),.4)
         return walnut
     c=tuple(float(v) for v in n[1:].split('_')[:3]); return plastic(n,c,float(n.split('_r')[-1]))
+deck=plastic('deck',(.80,.765,.70),.34)
 for o in tt:
     n=o.data.materials[0].name.split('.0')[0] if False else o.data.materials[0].name
     if n not in cache: cache[n]=matfor(n,o)
     if cache[n] is None: o.hide_render=True; continue
-    o.data.materials[0]=cache[n]
+    o.data.materials[0]=deck if DESK and o.name.startswith('plinth_745') else cache[n]
     # radial tangents need an origin on the axis
     if n.startswith(('vinyl','turned')):
         co=[v.co for v in o.data.vertices]; cx=(min(c.x for c in co)+max(c.x for c in co))/2; cy=(min(c.y for c in co)+max(c.y for c in co))/2
@@ -283,15 +308,22 @@ s_=bpy.data.lights.new('sun','SUN'); s_.energy=20; s_.angle=math.radians(.6); s_
 o.rotation_euler=(-P(-1.3,.42,.80)).to_track_quat('-Z','Y').to_euler()
 area('day',(1.2,1.7,7.2),(0,1.2,0),(3.2,1.7),75,(1,.93,.84)); area('day',(X0+.10,1.85,2.3),(1,.9,1.2),(1.8,2.7),55,(.80,.90,1))
 area('night',(X0+.10,1.85,2.3),(1,.9,1.2),(1.8,2.7),5,(.45,.60,1)); area('night',(3.6,1.5,4.6),(.9,.9,.2),(.5,.5),26,(1,.60,.32)); area('night',(0,2.6,5.5),(0,.8,0),(3,2),7,(1,.70,.45))
+if DESK: area('night',(-.7,2.3,2.7),(0,.74,.3),(1.4,1.0),cfg.get('fill',14),(1,.68,.42))  # keeps the covers readable
 ems=[]
+def emit(o,strength):
+    em,t,b=mat('em'); b.inputs['Emission Color'].default_value=(1,.56,.24,1); ems.append((b.inputs['Emission Strength'],strength)); o.data.materials.clear(); o.data.materials.append(em)
+mine=set(of('glass_lamp','backlit_frame'))
 for o in bpy.data.objects:
-    if o.type=='MESH' and o.name.lower().startswith('bulb'):
-        em,t,b=mat('em'); b.inputs['Emission Color'].default_value=(1,.56,.24,1); ems.append(b.inputs['Emission Strength']); o.data.materials.clear(); o.data.materials.append(em)
+    if o.type!='MESH': continue
+    n=o.name.lower()
+    if n.startswith('bulb'): emit(o,GLASS_BULB if o in mine else 1500)
+    elif n.startswith('glow'): emit(o,GLOW)
+    elif n.startswith('glass') and o in mine: o.data.materials.clear(); o.data.materials.append(clear)
 SKY={'day':((.55,.72,1,1),3.2),'night':((.10,.16,.35,1),.05),'lamp':((0,0,0,1),0)}
 def light(name):
     for k,l in lights.items():
         for o in l: o.hide_render=k!=name
-    for e in ems: e.default_value=1500 if name=='lamp' else 0
+    for e,v in ems: e.default_value=v if name=='lamp' else 0
     bg.inputs[0].default_value,bg.inputs[1].default_value=SKY[name]
     if 'led' in bpy.data.materials: pass
 def paint(v):
@@ -320,7 +352,7 @@ def pair(stem,spp,crop=None):
     paint(0); shoot(t0,spp,crop); paint(.8); shoot(t1,spp,crop); f.exr_codec='PIZ'
     A,B=pixels(t0),pixels(t1); os.remove(t0); os.remove(t1); return A,np.clip((B-A)/.8,0,None)
 def coarse(v,ref):
-    """Rounds to about 1 % of what the pixel already shows, so that the file compresses well."""
+    """Rounds to about 1 % of what the pixel shows, so that the file compresses well."""
     step=2.0**np.floor(np.log2(np.abs(ref[...,:3]).max(-1)/100+1e-5))[...,None]; return np.round(v/step)*step
 def visible(g,A):
     """Removes the noise: light from the covers that nobody can see on top of the room."""
@@ -338,7 +370,7 @@ def armlayers(stem,spp,crop,ref,ell,base):
     kk=k.copy()
     for ax_ in (0,1):
         for s_ in (1,2): kk=np.maximum(kk,np.maximum(np.roll(k,s_,ax_),np.roll(k,-s_,ax_)))
-    write(stem+'.delta.exr',coarse((A-base)*kk[...,None],base))
+    write(stem+'.delta.exr',coarse((A-base)*kk[...,None],np.minimum(A,base)))
     x0,y0,x1,y1=ell; h_=g.shape[0]; l_=g[h_-y1:h_-y0,x0:x1].copy(); write(stem+'.label.exr',coarse(l_,l_)); return ref
 def reach(start):
     """Rectangle of everything the arm changes, shadows included: small renders at a few positions against the rest."""
@@ -370,6 +402,10 @@ def homog(src,dst):
 def bounds(objs):
     pts=[uv(o.matrix_world@Vector(k)) for o in objs if o.type=='MESH' for k in o.bound_box]
     x,y=zip(*pts); return [min(x),min(y),max(x),max(y)]
+def lampbounds():
+    """The rectangle of one lamp, the first whose middle is in the picture."""
+    all_=[bounds([o for o in l if not o.name.lower().startswith('cable')]) for i in ('desk_lamp_arm_01','vintage_oil_lamp','glass_lamp') for l in models.get(i,[])]
+    return next((b for b in all_ if 0<b[0]+b[2]<2*W and 0<b[1]+b[3]<2*H),all_[0] if all_ else None)
 cd=bpy.data.cameras.new('c'); cam=bpy.data.objects.new('c',cd); col.objects.link(cam); sc.camera=cam
 R=Matrix(((1,0,0),(0,0,-1),(0,1,0))); cd.sensor_fit='VERTICAL'; cd.sensor_height=24
 info={'width':W,'height':H,'lowered':NL,'raised':NR,'views':{}}
@@ -380,7 +416,7 @@ for name in only:
     p,q,fov=cfg['cameras'][name]; cam.matrix_world=Matrix.Translation(P(*p))@(R@Quaternion((q[3],q[0],q[1],q[2])).to_matrix()).to_4x4()
     roof.visible_camera=p[1]<Y1  # a camera above the ceiling looks through it, and the light stays the same
     cd.lens=12/math.tan(math.radians(fov/2)); cd.dof.use_dof=True; foc=Vector(TT['position'])
-    cd.dof.focus_distance=(P(foc.x,foc.y+.12,foc.z+.1)-P(*p)).length; cd.dof.aperture_fstop={'wide':9,'mid':6.3,'close':5,'television':9}.get(name,6.3)
+    cd.dof.focus_distance=(P(foc.x,foc.y+.12,foc.z+.1)-P(*p)).length; cd.dof.aperture_fstop={'wide':9,'mid':6.3,'close':5,'television':9,'near':9}.get(name,6.3)
     pose(0,.4); bpy.context.view_layer.update()
     b=bounds(tt); m=(b[2]-b[0])*.12; crop=[max(0,int(b[0]-m)),max(0,int(b[1]-m)),min(W,int(b[2]+m*1.6)),min(H,int(b[3]+m*.6))]
     known=info['views'].get(name)  # a continued run keeps its rectangle: the images already made have its size
@@ -395,8 +431,12 @@ for name in only:
     ahead=lambda v: (cam.matrix_world.inverted()@v).z<-.05
     for k,w4 in pictures:
         if all(map(ahead,w4)): Q.append((sum((v-eye).length for v in w4),k,(w4[1]-w4[0]).length/max(1e-6,(w4[3]-w4[0]).length),[uv(v) for v in w4]))
+    first={}  # the covers of a pile stay together, from top to bottom
+    for d,k,*_ in Q:
+        if k in under: first[under[k][0]]=min(d,first.get(under[k][0],d))
+    Q=[((first[under[q[1]][0]],under[q[1]][1]) if q[1] in under else (q[0],0),*q[1:]) for q in Q]
     for _,k,asp,c4 in sorted(Q): V['quads'].append({'name':k,'aspect':asp,'h':homog(c4,[(0,1),(1,1),(1,0),(0,0)]),'corners':c4})
-    V['turntable']=bounds(tt); lamp_=of('desk_lamp_arm_01','vintage_oil_lamp'); V['lamp']=bounds(lamp_) if lamp_ else None
+    V['turntable']=bounds(tt); V['lamp']=lampbounds()
     info['views'][name]=V
     with open(ip+'.tmp','w') as h: json.dump(info,h)
     os.replace(ip+'.tmp',ip)

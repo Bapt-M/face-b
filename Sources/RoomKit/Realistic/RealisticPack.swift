@@ -76,9 +76,18 @@ public struct RealisticPack: Sendable {
         self.views = views
     }
 
-    /// The images of the default room.
+    /// The images of the default rooms. Some framings are left out, to keep the app small.
     public static let bundled = RealisticPack(
         directory: RoomKitResources.directory.appendingPathComponent("realistic"))
+    static let bundledDesk = RealisticPack(
+        directory: RoomKitResources.directory.appendingPathComponent("realistic-desk"))
+
+    public static func bundled(for decor: Decor) -> RealisticPack? {
+        switch decor {
+        case .salon: bundled
+        case .desk: bundledDesk
+        }
+    }
 
     public static func fits(_ size: CGSize) -> Bool {
         size.height > 0 && aspects.contains(size.width / size.height)
@@ -93,7 +102,7 @@ public struct RealisticPack: Sendable {
             object.photoPath = nil
             return object
         }
-        return objects == RoomScene.defaultLayout().objects && layout.customCamera == nil
+        return objects == RoomScene.defaultLayout(layout.decor).objects && layout.customCamera == nil
     }
 
     public func shows(_ framing: CameraFraming) -> Bool { views[framing] != nil }

@@ -48,6 +48,13 @@ import Testing
         )
         try LayoutStore(directory: directory).save(layout)
         #expect(LayoutStore(directory: directory).load() == layout)
+
+        // Another decor has its own arrangement.
+        let desk = LayoutStore(directory: directory, decor: .desk)
+        #expect(desk.load() == RoomLayout(decor: .desk))
+        try desk.save(RoomLayout(decor: .desk, framePhotoPath: "desk.png"))
+        #expect(desk.load().framePhotoPath == "desk.png")
+        #expect(LayoutStore(directory: directory).load() == layout)
     }
 
     @Test func olderFilesShareTheirPhotoBetweenTheFrames() throws {
@@ -86,6 +93,45 @@ import Testing
         #expect(LayoutStore(directory: directory).load() == RoomLayout())
         let backup = try String(contentsOf: directory.appendingPathComponent("layout.json.bak"), encoding: .utf8)
         #expect(backup == "[]")
+    }
+
+    @Test func savedDecorsComeBackWithTheirView() throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = SavedDecorStore(directory: directory)
+        #expect(store.load().isEmpty)
+
+        var settings = AppSettings(framing: .television, lyricsPlaces: [.television: LyricsPlace(x: 0.32, y: 0.25)])
+        let layout = RoomLayout(objects: [
+            PlacedObject(assetID: "frame", position: [0.1, 1.7, 0], rotationY: 0.3, scale: 1.1, support: .wall, photoPath: "/tmp/a.jpg"),
+        ])
+        var decors: [SavedDecor] = []
+        decors.keep(SavedDecor(name: "Été", layout: layout, view: settings.view))
+        decors.keep(SavedDecor(name: "Nuit", layout: RoomLayout(decor: .desk), view: AppSettings(decor: .desk).view))
+        try store.save(decors)
+        #expect(store.load() == decors)
+
+        settings.use(.desk)
+        settings.use(decors[0].layout.decor)
+        settings.framing = .wide
+        settings.view = decors[0].view
+        #expect(settings.framing == .television)
+        #expect(settings.lyricsPlaces == [.television: LyricsPlace(x: 0.32, y: 0.25)])
+    }
+
+    @Test func savingUnderTheSameNameReplaces() {
+        let view = AppSettings().view
+        let first = SavedDecor(name: "Mon salon", layout: RoomLayout(), view: view)
+        var decors = [first]
+        decors.keep(SavedDecor(name: "mon SALON", layout: RoomLayout(decor: .desk), view: view))
+        #expect(decors.count == 1)
+        #expect(decors[0].id == first.id && decors[0].layout.decor == .desk && decors[0].name == "mon SALON")
+    }
+
+    @Test func unreadableSavedDecorsAreSetAside() throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try write("{", to: "saved-decors.json")
+        #expect(SavedDecorStore(directory: directory).load().isEmpty)
+        #expect(exists("saved-decors.json.bak"))
     }
 }
 

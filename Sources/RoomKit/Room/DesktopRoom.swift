@@ -9,6 +9,8 @@ public protocol DesktopRoom: AnyObject {
     var isPaused: Bool { get set }
     var isLampOn: Bool { get }
     func toggleLamp()
+    /// Lights the lamps with the main colour of the current cover.
+    var lampFollowsCover: Bool { get set }
     /// `upcoming` holds the next tracks, the first one first; empty when the player does not tell.
     func apply(state: PlaybackState, history: [Track], upcoming: [Track])
     func hotspotRect(_ hotspot: Hotspot, viewSize: CGSize) -> CGRect?

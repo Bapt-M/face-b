@@ -30,10 +30,12 @@ public final class TurntableEntity: Entity {
     private var queued: TextureResource?
     private var fade = 0.0
 
-    public required init() {
+    public required convenience init() { self.init(paleDeck: false) }
+
+    init(paleDeck: Bool) {
         super.init()
         name = "turntable"
-        buildPlinth()
+        buildPlinth(paleDeck ? Look.paleDeck : Look.walnut)
         buildPlatter()
         buildTonearm()
         buildControls()
@@ -125,13 +127,13 @@ extension TurntableEntity {
         .lathe([.init(0, height), .init(radius, height, fillet), .init(radius, 0)], segments: segments)
     }
 
-    private func buildPlinth() {
+    private func buildPlinth(_ deck: PhysicallyBasedMaterial) {
         let height = G.plinthSize.y - G.footHeight
         let body = Mesh.roundedBox(
             SIMD3(G.plinthSize.x, height, G.plinthSize.z), corner: 0.022, bevel: 0.0045, cornerSteps: 14,
             tile: TurntableTextures.walnutSize.x
         ).map { $0.mapped(scale: 1 / TurntableTextures.walnutSize, offset: SIMD2(0.5, 0.5)) }
-        add(body, [Look.walnut, Look.walnut, Look.blackPlastic], to: self,
+        add(body, [Look.walnut, deck, Look.blackPlastic], to: self,
             at: [0, G.footHeight + height / 2, 0], name: "plinth")
         add([.plane(width: G.plinthSize.x, depth: G.plinthSize.z)], [Look.deckShadow], to: self,
             at: [0, G.deckY + 0.00015, 0], name: "contactShadows")

@@ -12,6 +12,13 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
     public var settings = AppSettings() {
         didSet { rebuild() }
     }
+    public var savedDecors: [SavedDecor] = [] {
+        didSet { rebuild() }
+    }
+    /// The saved decor that is on screen, unchanged.
+    public var shownDecor: UUID? {
+        didSet { rebuild() }
+    }
 
     /// False when commands would not reach the player of the track shown.
     public var canControl = true {
@@ -81,11 +88,15 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
                 self?.change { $0.ambience = mode }
             }
         }))
+        menu.addItem(submenu("Décor", decorItems()))
         menu.addItem(submenu("Cadrage", CameraFraming.allCases.map { framing in
             item(framing.label, checked: settings.framing == framing) { [weak self] in
                 self?.change { $0.framing = framing }
             }
         }))
+        menu.addItem(item("Lampe aux couleurs de la pochette", checked: settings.lampFollowsCover) { [weak self] in
+            self?.change { $0.lampFollowsCover.toggle() }
+        })
         menu.addItem(item("Fond transparent", checked: settings.transparentBackground) { [weak self] in
             self?.change { $0.transparentBackground.toggle() }
         })
@@ -110,6 +121,28 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
         menu.addItem(item("Réglages…", key: ",") { [weak self] in self?.delegate?.shellOpenSettings() })
         menu.addItem(.separator())
         menu.addItem(item("Quitter", key: "q") { [weak self] in self?.delegate?.shellQuit() })
+    }
+
+    private func decorItems() -> [NSMenuItem] {
+        var items = Decor.allCases.map { decor in
+            item(decor.label, checked: settings.decor == decor) { [weak self] in
+                self?.change { $0.use(decor) }
+            }
+        }
+        items.append(.separator())
+        items += savedDecors.map { saved in
+            item(saved.name, checked: saved.id == shownDecor) { [weak self] in
+                self?.delegate?.shellRestoreDecor(saved.id)
+            }
+        }
+        if !savedDecors.isEmpty { items.append(.separator()) }
+        items.append(item("Enregistrer le décor actuel…") { [weak self] in self?.delegate?.shellSaveDecor() })
+        if !savedDecors.isEmpty {
+            items.append(submenu("Supprimer", savedDecors.map { saved in
+                item(saved.name + "…") { [weak self] in self?.delegate?.shellDeleteDecor(saved.id) }
+            }))
+        }
+        return items
     }
 
     private func change(_ edit: (inout AppSettings) -> Void) {

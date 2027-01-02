@@ -12,6 +12,9 @@ public final class RealisticBaker {
     public private(set) var progress: Double?
     public private(set) var failure: String?
 
+    /// Arrangements whose images stay on disk when another one is computed.
+    public var kept: [RoomLayout] = []
+
     /// For tests: small images are enough.
     var adjust: ((inout Job) -> Void)?
 
@@ -19,7 +22,7 @@ public final class RealisticBaker {
     private var process: Process?
     private var watch: Task<Void, Never>?
     private var isCancelled = false
-    private var last: (layout: RoomLayout, pack: RealisticPack?)?
+    private var last: (layout: RoomLayout, packs: [RealisticPack])?
 
     public init(directory: URL = defaultStorageDirectory.appendingPathComponent("Realistic", isDirectory: true)) {
         self.directory = directory
@@ -32,13 +35,14 @@ public final class RealisticBaker {
         return FileManager.default.isExecutableFile(atPath: program.path) ? program : nil
     }
 
-    /// The images of this layout, bundled or computed on this Mac. Cheap to call again with the same layout.
-    public func pack(for layout: RoomLayout) -> RealisticPack? {
-        if let last, last.layout == layout { return last.pack }
-        let pack = RealisticPack.matches(layout)
-            ? RealisticPack.bundled : RealisticPack(directory: folder(for: layout))
-        last = (layout, pack)
-        return pack
+    /// The images of this layout that include the framing, bundled or computed on this Mac.
+    /// Cheap to call again with the same layout.
+    public func pack(for layout: RoomLayout, _ framing: CameraFraming) -> RealisticPack? {
+        if last?.layout != layout {
+            let bundled = RealisticPack.matches(layout) ? RealisticPack.bundled(for: layout.decor) : nil
+            last = (layout, [bundled, RealisticPack(directory: folder(for: layout))].compactMap { $0 })
+        }
+        return last?.packs.first { $0.shows(framing) }
     }
 
     public func start(_ layout: RoomLayout, catalog: [AssetDescriptor]) {
@@ -124,6 +128,7 @@ public final class RealisticBaker {
             }
         }
 
+        var decor: Decor
         var resources: String
         var output: String
         var width = 2560
@@ -144,17 +149,19 @@ public final class RealisticBaker {
                 path: descriptor.map { RoomAssets.url(for: $0).path },
                 frame: descriptor?.isFrame == true ? RealisticPack.pictureName(index) : nil)
         }
+        let bundled = RealisticPack.matches(layout) ? RealisticPack.bundled(for: layout.decor) : nil
+        let missing = CameraFraming.allCases.filter { bundled?.shows($0) != true }
         let cameras = layout.customCamera.map { [RealisticPack.customView: Job.Camera(camera: RoomCamera($0))] }
-            ?? Dictionary(uniqueKeysWithValues: CameraFraming.allCases.map {
-                ($0.rawValue, Job.Camera(camera: Framing.of($0, aspect: 1.6).camera(aspect: 1.6)))
+            ?? Dictionary(uniqueKeysWithValues: missing.map {
+                ($0.rawValue, Job.Camera(camera: Framing.of($0, in: layout.decor, aspect: 1.6).camera(aspect: 1.6)))
             })
         return Job(
-            resources: RoomKitResources.directory.path, output: output.path,
+            decor: layout.decor, resources: RoomKitResources.directory.path, output: output.path,
             objects: objects, cameras: cameras)
     }
 
     /// Named after what is computed, so that the same arrangement always finds its images.
-    private func folder(for layout: RoomLayout) -> URL {
+    func folder(for layout: RoomLayout) -> URL {
         var text = "2"
         for o in RoomScene.resolved(layout).objects {
             text += "|\(o.assetID) \(o.position) \(o.rotationY) \(o.scale)"
@@ -162,7 +169,14 @@ public final class RealisticBaker {
         text += "|"
         if let camera = layout.customCamera { text += "\(camera.position) \(camera.target) \(camera.fieldOfView)" }
         let hash = SHA256.hash(data: Data(text.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
-        return directory.appendingPathComponent(hash, isDirectory: true)
+        return directory.appendingPathComponent(Self.prefix(layout.decor) + hash, isDirectory: true)
+    }
+
+    private static func prefix(_ decor: Decor) -> String { decor == .salon ? "" : decor.rawValue + "-" }
+
+    /// The decor whose images are in a folder.
+    private static func decor(of folder: URL) -> Decor {
+        Decor.allCases.first { $0 != .salon && folder.lastPathComponent.hasPrefix(prefix($0)) } ?? .salon
     }
 
     // MARK: Progress
@@ -194,12 +208,19 @@ public final class RealisticBaker {
         do {
             if files.fileExists(atPath: target.path) { try files.removeItem(at: target) }
             try files.moveItem(at: partial, to: target)
-            // About 150 MB each: only the latest arrangement is kept.
-            for old in try files.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
-            where old.lastPathComponent != target.lastPathComponent { try? files.removeItem(at: old) }
+            try removeOldImages(besides: target)
             onChange?()
         } catch {
             fail(error.localizedDescription)
+        }
+    }
+
+    /// About 300 MB each: besides the saved arrangements, only the latest one of each decor is kept.
+    func removeOldImages(besides target: URL) throws {
+        let names = Set((kept.map(folder(for:)) + [target]).map(\.lastPathComponent))
+        for old in try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+        where !names.contains(old.lastPathComponent) && Self.decor(of: old) == Self.decor(of: target) {
+            try? FileManager.default.removeItem(at: old)
         }
     }
 

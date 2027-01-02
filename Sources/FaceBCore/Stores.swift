@@ -14,12 +14,19 @@ public final class SettingsStore: Sendable {
 
 public final class LayoutStore: Sendable {
     private let file: JSONFile<RoomLayout>
+    private let decor: Decor
 
-    public init(directory: URL = defaultStorageDirectory) {
-        file = JSONFile(url: directory.appendingPathComponent("layout.json"))
+    public init(directory: URL = defaultStorageDirectory, decor: Decor = .salon) {
+        self.decor = decor
+        let name = decor == .salon ? "layout.json" : "layout-\(decor.rawValue).json"
+        file = JSONFile(url: directory.appendingPathComponent(name))
     }
 
-    public func load() -> RoomLayout { file.load() ?? RoomLayout() }
+    public func load() -> RoomLayout {
+        var layout = file.load() ?? RoomLayout()
+        layout.decor = decor
+        return layout
+    }
 
     public func save(_ layout: RoomLayout) throws { try file.save(layout) }
 }
@@ -29,7 +36,7 @@ public var defaultStorageDirectory: URL {
     URL.applicationSupportDirectory.appendingPathComponent("FaceB", isDirectory: true)
 }
 
-private struct JSONFile<Value: Codable>: Sendable {
+struct JSONFile<Value: Codable>: Sendable {
     let url: URL
 
     /// Returns `nil` when the file is missing or unreadable. An unreadable file is renamed to `.bak`.

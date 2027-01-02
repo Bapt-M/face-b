@@ -1,0 +1,17 @@
+{
+  "decor": "desk",
+  "resources": "../../Sources/RoomKit/Resources",
+  "output": "../../.bake-desk",
+  "objects": [
+    {"assetID": "walnut_desk", "position": [0, 0, 0], "rotationY": 0.0, "scale": 1, "path": "walnut_desk.usdz"},
+    {"assetID": "faceb.turntable", "position": [0.01, 0.74, 0.36], "rotationY": 0.0, "scale": 1},
+    {"assetID": "faceb.sleeve.current", "position": [-0.42, 0.74, 0.45], "rotationY": 0.1396263, "scale": 1},
+    {"assetID": "faceb.sleeves.pile", "position": [0.445, 0.74, 0.44], "rotationY": 0.0, "scale": 1},
+    {"assetID": "glass_lamp", "position": [0.545, 0.74, 0.19], "rotationY": 0.0, "scale": 1, "path": "glass_lamp.usdz"},
+    {"assetID": "glass_lamp", "position": [-0.9, 0.74, 0.15], "rotationY": 2.268928, "scale": 1, "path": "glass_lamp.usdz"},
+    {"assetID": "backlit_frame", "position": [0.17, 1.05, 0], "rotationY": 0.0, "scale": 1, "frame": "frame6", "path": "backlit_frame.usdz"}
+  ],
+  "cameras": {
+    "near": [[0, 1.53, 1.956], [-0.1864177, -0.0, -0.0, 0.9824706], 28.5]
+  }
+}
